@@ -1,64 +1,27 @@
-const express = require('express');
-const { v4: uuid } = require('uuid');
-const { getDb } = require('../db');
-const { authRequired, requireRole } = require('../middleware/auth');
+const express=require('express');
+const {v4:uuid}=require('uuid');
+const {query}=require('../db');
+const {authRequired,requireRole}=require('../middleware/auth');
+const router=express.Router();
 
-const router = express.Router();
-const settingKeys = {
-  rentPriceLimitKes: { key: 'rent_price_limit_kes', minimum: 1 },
-  salePriceLimitKes: { key: 'sale_price_limit_kes', minimum: 1 },
-  gracePeriodDays: { key: 'grace_period_days', minimum: 0 }
-};
-
-function readSetting(db, key, fallback) {
-  const row = db.prepare('SELECT value FROM platform_settings WHERE key = ?').get(key);
-  return Number(row?.value || fallback);
-}
-
-router.get('/public', (_req, res) => {
-  const db = getDb();
-  res.json({
-    rentPriceLimitKes: readSetting(db, 'rent_price_limit_kes', 150000),
-    salePriceLimitKes: readSetting(db, 'sale_price_limit_kes', 40000000),
-    landlordTrialHours: 48,
-    gracePeriodDays: readSetting(db, 'grace_period_days', 3)
-  });
-});
-
-router.patch('/pricing', authRequired, requireRole('admin'), (req, res) => {
-  const values = req.body || {};
-  const entries = [];
-  for (const [field, setting] of Object.entries(settingKeys)) {
-    if (values[field] === undefined) continue;
-    const value = Number(values[field]);
-    if (!Number.isSafeInteger(value) || value < setting.minimum) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: `${field} is invalid` } });
-    }
-    entries.push([setting.key, String(value)]);
+router.get('/',async(_req,res,next)=>{try{
+  const r=await query("SELECT key,value FROM platform_settings WHERE key IN ('landlord_rental_price_kes','landlord_sale_price_kes','landlord_trial_hours','subscription_days','grace_period_days','rent_price_limit_kes','sale_price_limit_kes')");
+  res.json({data:Object.fromEntries(r.rows.map(row=>[row.key,row.value]))});
+}catch(e){next(e);}});
+router.get('/admin',authRequired,requireRole('admin'),async(_req,res,next)=>{try{
+  const r=await query('SELECT key,value,updated_at FROM platform_settings ORDER BY key');
+  res.json({data:r.rows});
+}catch(e){next(e);}});
+router.patch('/admin',authRequired,requireRole('admin'),async(req,res,next)=>{
+ try{
+  const b=req.body||{};
+  for(const [key,value] of Object.entries(b)){
+    if(!/^[-_a-zA-Z0-9]+$/.test(key))continue;
+    await query('INSERT INTO platform_settings(key,value,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()',[key,String(value)]);
   }
-  if (!entries.length) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'No pricing settings were provided' } });
-  }
-  const db = getDb();
-  const transaction = db.transaction(() => {
-    const save = db.prepare(`
-      INSERT INTO platform_settings (key, value, updated_at)
-      VALUES (?, ?, datetime('now'))
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
-    `);
-    for (const entry of entries) save.run(...entry);
-    db.prepare(`
-      INSERT INTO admin_audit_log (id, actor_id, action, target_type, details)
-      VALUES (?, ?, 'platform.pricing.update', 'platform_settings', ?)
-    `).run(uuid(), req.user.id, JSON.stringify(Object.fromEntries(entries)));
-  });
-  transaction();
-  res.json({
-    rentPriceLimitKes: readSetting(db, 'rent_price_limit_kes', 150000),
-    salePriceLimitKes: readSetting(db, 'sale_price_limit_kes', 40000000),
-    landlordTrialHours: 48,
-    gracePeriodDays: readSetting(db, 'grace_period_days', 3)
-  });
+  await query('INSERT INTO admin_audit_log(id,actor_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5,$6)',
+    [uuid(),req.user.id,'platform.settings.update','platform_settings',null,JSON.stringify({keys:Object.keys(b)})]);
+  res.json({ok:true});
+ }catch(e){next(e);}
 });
-
-module.exports = router;
+module.exports=router;

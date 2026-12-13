@@ -1,0 +1,17 @@
+{
+  "source": "data/nyumbaconnect.db",
+  "counts": {
+    "users": 4,
+    "properties": 12,
+    "property_images": 29,
+    "subscriptions": 3,
+    "platform_settings": 4,
+    "enquiries": 0,
+    "viewings": 0,
+    "payments": 0,
+    "notifications": 0,
+    "favourites": 0
+  },
+  "destination": null,
+  "status": "Destination verification blocked until DATABASE_URL/DIRECT_DATABASE_URL is supplied"
+}

@@ -170,3 +170,28 @@ Response: `{ checkoutRequestId, merchantRequestId }`
 ```
 
 Common codes: `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `SUBSCRIPTION_REQUIRED`, `PAYMENT_FAILED`, `RATE_LIMITED`
+
+## Implemented `/api` compatibility endpoints
+
+The existing frontend uses `/api` while `/v1` aliases are not yet mounted. Mounting `/api` is the canonical implementation.
+
+- `GET /api/health`
+- `GET /api/ready`
+- `POST /api/auth/register`, `/login`, `/logout`, `/forgot-password`, `/reset-password`, `/verify-email`
+- `GET /api/auth/google/config`, `POST /api/auth/google/login`
+- `GET/PATCH /api/users/me`
+- `GET/PATCH /api/users` and `/api/users/:id/suspend`, `/api/users/:id/verification`
+- `GET/POST /api/properties`, `GET/PATCH/DELETE /api/properties/:id`
+- `POST /api/properties/:id/publish`, `POST /api/properties/:id/status`
+- `POST/DELETE /api/properties/:id/images`, plus `/api/properties/:id/images/:imageId`
+- `GET/POST/DELETE /api/favourites`
+- `GET/PATCH /api/notifications`
+- `POST/GET/PATCH /api/enquiries`
+- `POST/GET/PATCH /api/viewings`
+- `GET/PATCH /api/subscriptions/plans`, `GET /api/subscriptions/me`, `POST /api/subscriptions/checkout`
+- `POST /api/subscriptions/payments/mpesa/callback`
+- `GET /api/subscriptions/payments/history`
+- `GET/PATCH /api/settings`, `/api/settings/admin`
+- `GET /api/dashboard/landlord`, `/seeker`, `/admin`
+
+PayPal endpoints are not implemented.

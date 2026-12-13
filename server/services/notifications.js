@@ -1,77 +1,28 @@
-const { v4: uuid } = require('uuid');
-const { getDb } = require('../db');
+const {v4:uuid}=require('uuid');
+const {query}=require('../db');
 
-function createNotification({ userId, type, title, body, data }) {
-  const db = getDb();
-  const id = uuid();
-  db.prepare(`
-    INSERT INTO notifications (id, user_id, type, title, body, data, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-  `).run(id, userId, type, title, body || null, data ? JSON.stringify(data) : null);
-  return id;
+async function createNotification(userId,type,title,body,data=null){
+  await query(`INSERT INTO notifications(id,user_id,type,title,body,data) VALUES($1,$2,$3,$4,$5,$6)`,
+    [uuid(),userId,type,title,body,data?JSON.stringify(data):null]);
 }
 
-function notifyViewingRequest(viewing, property) {
-  createNotification({
-    userId: viewing.landlord_id,
-    type: 'viewing_request',
-    title: 'New Property Viewing Request',
-    body: `${viewing.seeker_name} requested a viewing for "${property.title}" on ${viewing.preferred_date}${viewing.preferred_time ? ' at ' + viewing.preferred_time : ''}.`,
-    data: {
-      viewingId: viewing.id,
-      propertyId: property.id,
-      reference: viewing.reference,
-      seekerName: viewing.seeker_name,
-      seekerPhone: viewing.seeker_phone,
-      preferredDate: viewing.preferred_date,
-      preferredTime: viewing.preferred_time
+async function emailAdapter({to,subject,text}) {
+  if (!process.env.EMAIL_PROVIDER) return {configured:false,delivered:false};
+  if (process.env.EMAIL_PROVIDER==='smtp') {
+    if (!process.env.SMTP_HOST||!process.env.SMTP_PASS) {
+      return {configured:false,delivered:false};
     }
-  });
+    const nodemailer=require('nodemailer');
+    const transporter=nodemailer.createTransport({
+      host:process.env.SMTP_HOST,
+      port:Number(process.env.SMTP_PORT||587),
+      secure:Number(process.env.SMTP_PORT||587)===465,
+      auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}:undefined
+    });
+    await transporter.sendMail({from:process.env.EMAIL_FROM||'noreply@nyumbaconnect.co.ke',to,subject,text});
+    return {configured:true,delivered:true};
+  }
+  return {configured:true,delivered:false,reason:'EMAIL_PROVIDER_TRANSPORT_NOT_CONFIGURED'};
 }
 
-function notifyViewingStatus(viewing, property, seekerId) {
-  const statusLabels = {
-    accepted: 'accepted',
-    declined: 'declined',
-    reschedule_proposed: 'proposed a new time for',
-    cancelled: 'cancelled',
-    completed: 'marked as completed'
-  };
-  const label = statusLabels[viewing.status] || viewing.status;
-  createNotification({
-    userId: seekerId,
-    type: 'viewing_status',
-    title: `Viewing request ${viewing.status.replace('_', ' ')}`,
-    body: `Your viewing request for "${property.title}" was ${label}.`,
-    data: {
-      viewingId: viewing.id,
-      propertyId: property.id,
-      status: viewing.status,
-      landlordMessage: viewing.landlord_message,
-      proposedDate: viewing.proposed_date,
-      proposedTime: viewing.proposed_time
-    }
-  });
-}
-
-function notifyEnquiry(enquiry, property) {
-  createNotification({
-    userId: enquiry.landlord_id,
-    type: 'enquiry',
-    title: 'New property enquiry',
-    body: `${enquiry.name} sent an enquiry about "${property.title}".`,
-    data: {
-      enquiryId: enquiry.id,
-      propertyId: property.id,
-      name: enquiry.name,
-      phone: enquiry.phone
-    }
-  });
-}
-
-module.exports = {
-  createNotification,
-  notifyViewingRequest,
-  notifyViewingStatus,
-  notifyEnquiry
-};
+module.exports={createNotification,emailAdapter};

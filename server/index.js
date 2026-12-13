@@ -11,11 +11,13 @@ const express = require('express');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 
-// Ensure DB exists
-require('./db/migrate');
+const helmet = require('helmet');
+const { healthCheck, closePool } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+app.disable('x-powered-by');
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
 function browseRedirect(defaultPurpose) {
   return (req, res) => {
@@ -109,6 +111,14 @@ app.use('/api/dashboard', require('./routes/dashboard'));
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'nyumbaconnect', time: new Date().toISOString() });
 });
+app.get('/api/ready', async (_req, res) => {
+  try {
+    await healthCheck();
+    res.json({ ok: true, service: 'nyumbaconnect', database: 'connected', environment: process.env.NODE_ENV || 'development' });
+  } catch {
+    res.status(503).json({ ok: false, service: 'nyumbaconnect', database: 'unavailable' });
+  }
+});
 
 // Uploaded files
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
@@ -141,15 +151,29 @@ app.use((err, _req, res, _next) => {
   if (err instanceof multer.MulterError || err.message?.includes('Only JPEG')) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: err.message } });
   }
+  if (err.code === '57P01' || err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND') {
+    return res.status(503).json({ error: { code: 'DATABASE_UNAVAILABLE', message: 'Database temporarily unavailable' } });
+  }
   res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Internal server error' } });
 });
 
 // multer ref for error handler
 const multer = require('multer');
 
-app.listen(PORT, () => {
-  console.log(`NyumbaConnect running at http://localhost:${PORT}`);
-  console.log(`API health: http://localhost:${PORT}/api/health`);
-});
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`NyumbaConnect listening on port ${PORT}`);
+  });
+  async function shutdown(signal) {
+    console.log(`Shutdown requested: ${signal}`);
+    server.close(async () => {
+      await closePool();
+      process.exit(0);
+    });
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
 
 module.exports = app;

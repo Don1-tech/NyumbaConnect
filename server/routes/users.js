@@ -1,143 +1,97 @@
 const express = require('express');
-const { getDb } = require('../db');
-const { authRequired, requireRole, publicUser } = require('../middleware/auth');
-const { resolveLocation } = require('../services/locations');
 const { v4: uuid } = require('uuid');
+const { query, withTransaction } = require('../db');
+const { authRequired, requireRole, publicUser } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/me', authRequired, (req, res) => {
-  res.json({ user: publicUser(req.user) });
+router.get('/me', authRequired, (req,res)=>res.json({user:publicUser(req.user)}));
+
+router.patch('/me', authRequired, async (req,res,next)=>{
+  try {
+    const b=req.body||{};
+    const fields=[];
+    const values=[];
+    function add(column,value){values.push(value);fields.push(`${column}=$${values.length}`);}
+    if(b.fullName!==undefined)add('full_name',String(b.fullName).trim());
+    if(b.phone!==undefined)add('phone',String(b.phone).trim());
+    if(b.businessName!==undefined)add('business_name',b.businessName);
+    if(b.location!==undefined)add('location',b.location);
+    if(b.countyCode!==undefined)add('county_code',b.countyCode);
+    if(b.subCountyId!==undefined)add('subcounty_id',b.subCountyId);
+    if(b.preferredLocation!==undefined)add('preferred_location',b.preferredLocation);
+    if(b.propertyInterest!==undefined)add('property_interest',b.propertyInterest);
+    if(b.showPhone!==undefined)add('show_phone',!!b.showPhone);
+    if(!fields.length)return res.json({user:publicUser(req.user)});
+    fields.push(`updated_at=NOW()`);
+    values.push(req.user.id);
+    const result=await query(`UPDATE users SET ${fields.join(',')} WHERE id=$${values.length} RETURNING *`,values);
+    res.json({user:publicUser(result.rows[0])});
+  }catch(error){next(error);}
 });
 
-router.patch('/me', authRequired, (req, res) => {
-  const { fullName, phone, businessName, location, showPhone, countyCode, subCountyId, preferredLocation, propertyInterest } = req.body || {};
-  const db = getDb();
-  const updatesLocation = countyCode !== undefined || subCountyId !== undefined;
-  const locationResult = updatesLocation
-    ? resolveLocation(countyCode || req.user.county_code, subCountyId || '')
-    : null;
-  if (locationResult?.error) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: locationResult.error } });
-  }
-  if (propertyInterest !== undefined && !['rent', 'buy', 'both'].includes(propertyInterest)) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid property interest' } });
-  }
-  db.prepare(`
-    UPDATE users SET
-      full_name = COALESCE(?, full_name),
-      phone = COALESCE(?, phone),
-      business_name = COALESCE(?, business_name),
-      location = COALESCE(?, location),
-      county_code = ?,
-      subcounty_id = ?,
-      preferred_location = COALESCE(?, preferred_location),
-      property_interest = COALESCE(?, property_interest),
-      show_phone = COALESCE(?, show_phone),
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(
-    fullName || null,
-    phone || null,
-    businessName !== undefined ? businessName : null,
-    location || null,
-    locationResult?.county.code || req.user.county_code || null,
-    updatesLocation ? locationResult?.subCounty?.id || null : req.user.subcounty_id || null,
-    preferredLocation || null,
-    propertyInterest || null,
-    showPhone !== undefined ? (showPhone ? 1 : 0) : null,
-    req.user.id
-  );
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  res.json({ user: publicUser(user) });
+router.get('/',authRequired,requireRole('admin'),async(req,res,next)=>{
+  try{
+    const page=Math.max(1,Number(req.query.page||1));
+    const limit=Math.min(100,Math.max(1,Number(req.query.limit||50)));
+    const offset=(page-1)*limit;
+    const result=await query('SELECT * FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2',[limit,offset]);
+    res.json({data:result.rows.map(publicUser),page,limit});
+  }catch(error){next(error);}
 });
 
-// Admin user list
-router.get('/', authRequired, requireRole('admin'), (req, res) => {
-  const db = getDb();
-  const rows = db.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 200').all();
-  res.json({ data: rows.map(publicUser) });
+router.patch('/:id/suspend',authRequired,requireRole('admin'),async(req,res,next)=>{
+  try{
+    const suspended=req.body?.suspended===true;
+    await withTransaction(async client=>{
+      await client.query('UPDATE users SET suspended=$1,updated_at=NOW() WHERE id=$2',[suspended,req.params.id]);
+      await client.query('INSERT INTO admin_audit_log(id,actor_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5,$6)',
+        [uuid(),req.user.id,suspended?'user.suspend':'user.unsuspend','user',req.params.id,JSON.stringify({suspended})]);
+    });
+    res.json({ok:true,suspended});
+  }catch(error){next(error);}
 });
 
-router.patch('/:id/suspend', authRequired, requireRole('admin'), (req, res) => {
-  const db = getDb();
-  const suspended = req.body?.suspended ? 1 : 0;
-  const transaction = db.transaction(() => {
-    db.prepare('UPDATE users SET suspended = ?, updated_at = datetime(\'now\') WHERE id = ?')
-      .run(suspended, req.params.id);
-    db.prepare(`
-      INSERT INTO admin_audit_log (id, actor_id, action, target_type, target_id, details)
-      VALUES (?, ?, ?, 'user', ?, ?)
-    `).run(uuid(), req.user.id, suspended ? 'user.suspend' : 'user.unsuspend', req.params.id, JSON.stringify({ suspended: !!suspended }));
-  });
-  transaction();
-  res.json({ ok: true, suspended: !!suspended });
-});
-
-router.patch('/:id/verification', authRequired, requireRole('admin'), (req, res) => {
-  const { status, note, propertyAuthorityStatus, phoneVerified } = req.body || {};
-  const allowedStatuses = ['pending', 'under_review', 'verified', 'rejected', 'additional_information_required', 'suspended'];
-  const allowedAuthority = ['not_provided', 'pending', 'approved', 'rejected'];
-  if (!allowedStatuses.includes(status) || !note || String(note).trim().length > 500) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'A valid verification status and review note are required' } });
-  }
-  if (propertyAuthorityStatus !== undefined && !allowedAuthority.includes(propertyAuthorityStatus)) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid property authority status' } });
-  }
-
-  const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ? AND role = ?').get(req.params.id, 'landlord');
-  if (!user) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Landlord not found' } });
-  const authority = propertyAuthorityStatus || user.property_authority_status;
-  if (status === 'verified' && (!user.identity_hash || !user.email_verified || !phoneVerified || authority !== 'approved')) {
-    return res.status(409).json({
-      error: {
-        code: 'VERIFICATION_REQUIREMENTS_NOT_MET',
-        message: 'Verified email, admin-confirmed phone, identity deduplication and approved property authority are required'
+router.patch('/:id/verification',authRequired,requireRole('admin'),async(req,res,next)=>{
+  try{
+    const b=req.body||{};
+    const allowed=['pending','under_review','verified','rejected','additional_information_required','suspended'];
+    if(!allowed.includes(b.status)||!b.note||String(b.note).length>500){
+      return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'A valid verification status and review note are required'}});
+    }
+    await withTransaction(async client=>{
+      const found=await client.query("SELECT * FROM users WHERE id=$1 AND role='landlord'",[req.params.id]);
+      const user=found.rows[0];
+      if(!user){
+        const error=new Error('Landlord not found');error.status=404;error.code='NOT_FOUND';throw error;
+      }
+      if(b.status==='verified'&&(!user.identity_hash||!user.email_verified||b.phoneVerified!==true||user.property_authority_status!=='approved')){
+        const error=new Error('Verified email, phone, identity and property authority are required');
+        error.status=409;error.code='VERIFICATION_REQUIREMENTS_NOT_MET';throw error;
+      }
+      const authority=b.propertyAuthorityStatus||user.property_authority_status;
+      await client.query(`UPDATE users SET landlord_verification_status=$1,property_authority_status=$2,
+        phone_verified=CASE WHEN $3 THEN true ELSE phone_verified END,verified=$4,updated_at=NOW() WHERE id=$5`,
+        [b.status,authority,!!b.phoneVerified,b.status==='verified',user.id]);
+      await client.query('INSERT INTO landlord_verification_history(id,user_id,actor_id,status,note) VALUES($1,$2,$3,$4,$5)',
+        [uuid(),user.id,req.user.id,b.status,String(b.note).trim()]);
+      await client.query('INSERT INTO admin_audit_log(id,actor_id,action,target_type,target_id,details) VALUES($1,$2,$3,$4,$5,$6)',
+        [uuid(),req.user.id,'landlord.verification','user',user.id,JSON.stringify({status:b.status,authority,note:String(b.note).trim()})]);
+      if(b.status==='verified'){
+        const claim=await client.query('INSERT INTO landlord_trial_claims(identity_hash,user_id) VALUES($1,$2) ON CONFLICT(identity_hash) DO NOTHING RETURNING identity_hash',[user.identity_hash,user.id]);
+        if(claim.rows[0]){
+          await client.query(`INSERT INTO landlord_entitlements(id,user_id,category,status,trial_started_at,trial_expires_at)
+            VALUES($1,$2,'rental','trial_active',NOW(),NOW()+INTERVAL '48 hours')
+            ON CONFLICT(user_id,category) DO NOTHING`,[uuid(),user.id]);
+          await client.query(`INSERT INTO landlord_entitlements(id,user_id,category,status,trial_started_at,trial_expires_at)
+            VALUES($1,$2,'sale','trial_active',NOW(),NOW()+INTERVAL '48 hours')
+            ON CONFLICT(user_id,category) DO NOTHING`,[uuid(),user.id]);
+        }
       }
     });
-  }
-
-  const transaction = db.transaction(() => {
-    db.prepare(`
-      UPDATE users SET
-        landlord_verification_status = ?,
-        property_authority_status = ?,
-        phone_verified = CASE WHEN ? THEN 1 ELSE phone_verified END,
-        verified = ?,
-        updated_at = datetime('now')
-      WHERE id = ?
-    `).run(status, authority, phoneVerified ? 1 : 0, status === 'verified' ? 1 : 0, user.id);
-    db.prepare(`
-      INSERT INTO landlord_verification_history (id, user_id, actor_id, status, note)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(uuid(), user.id, req.user.id, status, String(note).trim());
-    db.prepare(`
-      INSERT INTO admin_audit_log (id, actor_id, action, target_type, target_id, details)
-      VALUES (?, ?, 'landlord.verification', 'user', ?, ?)
-    `).run(uuid(), req.user.id, user.id, JSON.stringify({ status, authority, phoneVerified: !!phoneVerified, note: String(note).trim() }));
-
-    if (status === 'verified') {
-      const claim = db.prepare(`
-        INSERT OR IGNORE INTO landlord_trial_claims (identity_hash, user_id)
-        VALUES (?, ?)
-      `).run(user.identity_hash, user.id);
-      if (claim.changes) {
-        const now = new Date();
-        const start = now.toISOString();
-        const end = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
-        const insertEntitlement = db.prepare(`
-          INSERT OR IGNORE INTO landlord_entitlements
-            (id, user_id, category, status, trial_started_at, trial_expires_at, created_at, updated_at)
-          VALUES (?, ?, ?, 'trial_active', ?, ?, datetime('now'), datetime('now'))
-        `);
-        insertEntitlement.run(uuid(), user.id, 'rental', start, end);
-        insertEntitlement.run(uuid(), user.id, 'sale', start, end);
-      }
-    }
-  });
-  transaction();
-  res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)) });
+    const updated=await query('SELECT * FROM users WHERE id=$1',[req.params.id]);
+    res.json({user:publicUser(updated.rows[0])});
+  }catch(error){if(error.status)return res.status(error.status).json({error:{code:error.code,message:error.message}});next(error);}
 });
 
-module.exports = router;
+module.exports=router;

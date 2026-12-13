@@ -1,159 +1,154 @@
-# NyumbaConnect — Full-Stack Property Marketplace (Kenya)
+# NyumbaConnect
 
-Production-oriented property listing platform with **separate landlord and house-seeker experiences**, real backend API, SQLite database, JWT authentication, viewing bookings, enquiries, notifications and subscription architecture.
+NyumbaConnect is a Kenyan property marketplace built with React/Vite, Express, PostgreSQL/Neon, JWT authentication and PostgreSQL-backed business workflows.
 
-**Stack:** Node.js (Express) · React + Vite homepage · SQLite (better-sqlite3) · existing HTML/CSS/JS account and dashboard pages  
-**Currency:** KES · **Payments:** M-Pesa (Daraja adapter) + PayPal hooks  
+## Requirements
 
----
+- Node.js 18 or 20 LTS (Node 24 is usable for application code but native SQLite bindings are not assumed)
+- A Neon PostgreSQL database or another PostgreSQL database
+- Python 3 with the built-in `sqlite3` module for SQLite imports
 
-## Quick start
+## Local setup
 
 ```bash
-# 1. Install dependencies (Node 18+)
-cd property-marketplace
 npm install
-
-# 2. Configure environment
 cp .env.example .env
-# Edit .env. Use unique random values for JWT_SECRET and LANDLORD_ID_HMAC_KEY.
-
-# 3. Create/update the database schema
-npm run db:migrate
-
-# 4. Create the first administrator using one-time environment variables:
-#    INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD (at least 16 characters)
-npm run admin:bootstrap
-
-# 5. Build the React homepage and start the API + frontend server
 npm run build
 npm start
 ```
 
-Open **http://localhost:3000**
+Set `DATABASE_URL` before using database-backed routes. No destructive migration runs on application startup.
 
-For homepage development, run the API in one terminal and Vite in another:
+## PostgreSQL setup
 
-```bash
-npm run dev:server
-npm run dev
+Neon supports a pooled application connection and an optional direct migration connection:
+
+```text
+DATABASE_URL=postgresql://...-pooler.neon.tech/database?sslmode=require
+DIRECT_DATABASE_URL=postgresql://...neon.tech/database?sslmode=require
 ```
 
-Vite runs at **http://localhost:5173** and proxies API requests to the Express server at **http://localhost:3000**.
+Create or update the schema deliberately:
 
----
+```bash
+npm run db:migrate
+npm run db:status
+npm run db:verify
+```
 
-## Implemented workflows
+Migrations use parameterized SQL and `ON CONFLICT`/idempotent DDL where applicable.
 
-### Backend API (`/api/...`)
-- **Auth:** renter/landlord registration, login, logout, profile, password reset and email verification endpoint. Public admin registration is rejected.
-- **Locations:** shared 47-county, 350-sub-county catalog; county/sub-county selectors; additive SQLite catalog migration.
-- **Users:** profile updates, admin user list/suspension, landlord review state, audit history and identity HMAC deduplication.
-- **Properties:** search/filter, full details require a verified account, create/update/delete, publish/unpublish and server-side KES limits.
-- **Property images:** multipart upload, delete  
-- **Viewings:** customer requests are free; creation and status updates are persisted.
-- **Enquiries:** customer enquiries are free; creation and status updates are persisted.
-- **Favourites:** customers can save listings without a subscription.
-- **Notifications:** list, unread count, mark read / read-all — created on viewing & enquiry events  
-- **Subscriptions:** rental KES 3,000/month and sale KES 10,000/month; one-time verified-landlord 48-hour trial; category-specific entitlements and listing limits.
-- **Payments:** M-Pesa STK initiation and idempotent callback correlation; subscriptions activate only after a confirmed, amount-matched provider callback. No simulated payment success.
-- **Administration:** monthly plan price/availability/limits and listing price caps have protected, audited API settings.
-- **Dashboards:** landlord / seeker / admin analytics endpoints  
+## Existing SQLite import
 
-### Database
-SQLite schema migrations are additive and preserve existing records. New location catalog, landlord entitlements, trial claims, verification history, audit log and plan tables are created by `server/db/migrate.js`.
+A timestamped recoverable SQLite checkpoint is kept outside source control under `data/`. The live SQLite database is read-only from the importer:
 
-### Frontend
-- React-powered, responsive homepage with live featured listings and search links into the existing browse flow
-- Vite development server and production build served by Express
-- Existing browse, property details, authentication, and role-specific dashboard pages remain available
-- Public browse + filters load active published listings from the API; guest results are previews.
-- Property details, favourites, enquiries and viewing requests use authenticated API routes.
-- Landlord: multi-step listing drafts, category subscription page and listing management.
-- Renter/buyer features are free.
-- Admin overview from API  
-- Backend role guards and ownership checks; JWTs are versioned so logout/password reset invalidates existing tokens.
+```bash
+npm run db:import-sqlite
+```
 
-### Security
-- bcrypt password hashing, strong production JWT configuration and auth request rate limiting.
-- Server-enforced role guards, landlord ownership checks and category entitlements.
-- Sensitive landlord identity numbers are not stored; deduplication uses a keyed HMAC.
-- Rent/sale price ceilings and inactive/expired entitlement checks run on the backend.
-- Image upload size and declared-type limits.
+The importer uses Python's built-in `sqlite3` module, does not modify the source database, preserves IDs, and writes `data/sqlite-to-postgres-report.json`. Destination and source counts are included in the report. Run migrations first.
 
----
+## Administrator bootstrap
 
-## External credentials (you supply later)
+Set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, then run:
 
-| Variable | Purpose |
-|----------|---------|
-| `MPESA_CONSUMER_KEY` / `SECRET` / `PASSKEY` / `SHORTCODE` | Safaricom Daraja STK Push |
-| `MPESA_CALLBACK_URL` and `MPESA_CALLBACK_SECRET` | Protected payment confirmation callback |
-| `LANDLORD_ID_HMAC_KEY` | At least 32 random characters; required for landlord deduplication |
-| `JWT_SECRET` | At least 32 random characters; required in production |
-| `EMAIL_PROVIDER` / `SMS_PROVIDER` | Delivery adapters still need implementation and credentials |
+```bash
+npm run admin:bootstrap
+```
 
-Real payment processing stays unavailable until Daraja credentials, a public HTTPS callback and callback secret are configured. The application never activates paid entitlements from a browser response or development flag.
-
----
+The password needs at least 16 characters, including uppercase, lowercase, a number and a symbol. The command refuses to create a second admin.
 
 ## Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm start` | Run API + serve frontend on port 3000 |
-| `npm run db:migrate` | Create/update SQLite schema |
-| `npm run db:seed` | Seed demo users, subs, 12 sample listings |
-| `npm run admin:bootstrap` | Create the first administrator once from environment variables |
-| `npm run test:locations` | Verify all counties, sub-counties, IDs, aliases and invalid combinations |
-| `npm run test:api` | Run API smoke tests (server must be up) |
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite development server |
+| `npm run dev:server` | Express server with Node watch mode |
+| `npm run build` | Production frontend build |
+| `npm start` | Express API and frontend server |
+| `npm run db:migrate` | Apply PostgreSQL schema |
+| `npm run db:seed` | Seed demo data only when explicitly enabled |
+| `npm run db:status` | PostgreSQL connection check |
+| `npm run db:verify` | Verify destination table counts |
+| `npm run db:import-sqlite` | Import the existing SQLite database |
+| `npm run admin:bootstrap` | One-time initial admin creation |
+| `npm test` | Node test suite |
+| `npm run test:api` | Existing API smoke script |
 
----
+## Environment variables
 
-## Project layout
+The complete placeholder list is in `.env.example`. Secret values must never be committed.
 
-```
-property-marketplace/
-├── server/
-│   ├── index.js           # Express app
-│   ├── db/migrate.js      # Schema
-│   ├── db/seed.js         # Demo data
-│   ├── middleware/auth.js
-│   ├── services/          # properties, notifications, mpesa
-│   └── routes/            # auth, properties, viewings, …
-├── js/                    # Frontend modules (api.js, auth.js, …)
-├── css/                   # Existing design system (unchanged)
-├── auth/ landlord/ user/ admin/  # Role-specific pages
-├── uploads/properties/    # Local image storage
-├── shared/kenya-locations.js # Shared county and sub-county catalog
-├── data/nyumbaconnect.db  # Created/updated additively by migrate
-├── .env.example
-└── README.md
-```
+Required in production:
 
----
+- `DATABASE_URL`
+- `DIRECT_DATABASE_URL` for migrations
+- `JWT_SECRET`
+- `LANDLORD_ID_HMAC_KEY`
+- `CORS_ORIGIN`
+- `PUBLIC_URL`
 
-## Testing checklist (manual)
+M-Pesa variables:
 
-1. `npm start` → open http://localhost:3000.
-2. Verify guest browse previews and county/sub-county filters.
-3. Use a configured email verification flow before testing authenticated customer actions.
-4. Configure M-Pesa sandbox credentials and callback URL before testing paid entitlements.
-5. Test landlord verification and trial activation through an authorized admin workflow.
+- `MPESA_ENV`
+- `MPESA_CONSUMER_KEY`
+- `MPESA_CONSUMER_SECRET`
+- `MPESA_PASSKEY`
+- `MPESA_SHORTCODE`
+- `MPESA_CALLBACK_URL`
+- `MPESA_CALLBACK_SECRET`
 
----
+Email:
 
-## Limitations / remaining work
+- `EMAIL_PROVIDER=smtp`
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `EMAIL_FROM`
 
-- **Email/SMS delivery and OTP issuance** are not wired; production registration cannot complete email/phone verification without adapters.
-- **Landlord document collection and secure evidence review** are not implemented. The API review state is not a substitute for an evidence workflow.
-- **Admin moderation UI, audit-history UI, payment-reconciliation UI, reminders and automated renewal notices** remain incomplete.
-- **M-Pesa production integration** still needs provider credentials, a reachable HTTPS callback and operational testing.
-- **Map pins / geospatial search** are not implemented.
-- **Production launch is not yet verified**; native SQLite ABI mismatch in the current environment prevents live API startup and end-to-end testing.
+Image storage:
 
----
+- `STORAGE_PROVIDER=local` locally
+- `STORAGE_PROVIDER=cloudinary` in production
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
 
-## Licence
+## Payment behavior
 
-Proprietary / evaluation. Replace branding and secrets before production.
+Subscriptions are activated only by a matching, successful Daraja callback that references a known pending payment and exact server-calculated plan amount. Callback processing is idempotent and transactional. Browser payment success claims are never trusted.
+
+## Image storage
+
+Local development stores uploads in `uploads/properties/`. Production should use Cloudinary; `STORAGE_PROVIDER=cloudinary` rejects incomplete credentials. Existing external/local image URLs remain represented by `property_images.url`.
+
+## Render deployment
+
+1. Create a Render Web Service from `render.yaml`.
+2. Configure Neon `DATABASE_URL` and `DIRECT_DATABASE_URL`.
+3. Configure a strong JWT secret and landlord identity HMAC secret.
+4. Configure CORS and public URL.
+5. Configure Cloudinary or keep local only for temporary testing.
+6. Run `npm run db:migrate` once from a secure migration environment.
+7. Optionally run `npm run db:import-sqlite` once.
+8. Run `npm run admin:bootstrap` once.
+9. Deploy with `npm run build && npm start`.
+
+Health:
+
+- `/api/health`: process liveness
+- `/api/ready`: PostgreSQL readiness
+
+## Rollback
+
+Before migration, recover from `data/nyumbaconnect-pre-migration-*.db` or `data/nyumbaconnect-verified-20261214-004626.db`. Never point production back to SQLite as a competing database. Application rollback uses the previous Git/Render deployment and the PostgreSQL migration backup or snapshot.
+
+## Security notes
+
+- SQL uses parameterized PostgreSQL placeholders.
+- Passwords use bcrypt.
+- Admin endpoints require server-side role checks.
+- Cross-user listing, enquiry and viewing access is checked.
+- National identity values are not stored; landlord deduplication uses HMAC-SHA256.
+- No payment, password, reset or database secrets are logged.

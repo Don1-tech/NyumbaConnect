@@ -1,28 +1,25 @@
 require('dotenv').config();
-const bcrypt = require('bcryptjs');
-const { v4: uuid } = require('uuid');
-require('./migrate');
-const { getDb } = require('./index');
+const bcrypt=require('bcryptjs');
+const {v4:uuid}=require('uuid');
+const {query,closePool}=require('./index');
 
-const email = String(process.env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
-const password = String(process.env.INITIAL_ADMIN_PASSWORD || '');
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 16) {
-  throw new Error('Set INITIAL_ADMIN_EMAIL and a unique INITIAL_ADMIN_PASSWORD of at least 16 characters for one-time setup.');
+async function main(){
+  const email=String(process.env.INITIAL_ADMIN_EMAIL||'').trim().toLowerCase();
+  const password=process.env.INITIAL_ADMIN_PASSWORD||'';
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('INITIAL_ADMIN_EMAIL is required');
+  if(password.length<16||!/[a-z]/.test(password)||!/[A-Z]/.test(password)||!/\d/.test(password)||!/[^\w\s]/.test(password)){
+    throw new Error('INITIAL_ADMIN_PASSWORD must be at least 16 characters with upper/lowercase, number and symbol');
+  }
+  const existing=await query("SELECT id FROM users WHERE role='admin' LIMIT 1");
+  if(existing.rows[0])throw new Error('An admin account already exists');
+  const duplicate=await query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)',[email]);
+  if(duplicate.rows[0])throw new Error('The initial admin email is already in use');
+  const hash=await bcrypt.hash(password,12);
+  await query(`INSERT INTO users(id,full_name,email,password_hash,role,email_verified,verified,suspended)
+    VALUES($1,$2,$3,$4,'admin',true,true,false)`,
+    [uuid(),'Platform Administrator',email,hash]);
+  console.log('Initial administrator created');
 }
 
-const db = getDb();
-if (db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get()) {
-  throw new Error('An administrator already exists; bootstrap will not create another.');
-}
-if (db.prepare('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE').get(email)) {
-  throw new Error('That email address already belongs to an account.');
-}
-
-const now = new Date().toISOString();
-db.prepare(`
-  INSERT INTO users
-    (id, full_name, email, password_hash, role, verified, email_verified, created_at, updated_at)
-  VALUES (?, 'Platform Administrator', ?, ?, 'admin', 1, 1, ?, ?)
-`).run(uuid(), email, bcrypt.hashSync(password, 12), now, now);
-console.log(`Initial administrator created for ${email}. Remove the bootstrap credentials from the environment.`);
-db.close();
+if(require.main===module){main().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(closePool);}
+module.exports=main;
