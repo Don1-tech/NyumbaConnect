@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Listings — NyumbaConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo"><svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg> NyumbaConnect</a>
+      <div class="header-actions">
+        <a href="dashboard.html" class="btn btn-ghost btn-sm">Dashboard</a>
+        <a href="add-property.html" class="btn btn-primary btn-sm">Add property</a>
+      </div>
+    </div>
+  </header>
+  <div class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-12)">
+    <div class="page-header">
+      <div>
+        <h1>My listings</h1>
+        <p>Manage your property advertisements</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>Purpose</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th>Views</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="listings-tbody"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty-state hidden">
+      <h3>No listings yet</h3>
+      <p>Start by adding your first property.</p>
+      <a href="add-property.html" class="btn btn-primary mt-4">Add property</a>
+    </div>
+  </div>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/properties.js"></script>
+  
+  <script>
+    (async function() {
+      if (!Auth.requireAuth('landlord', 'admin')) return;
+      await Auth.init();
+      const listings = await Properties.getMine();
+      const tbody = document.getElementById('listings-tbody');
+      if (!listings.length) {
+        document.querySelector('.table-wrap').classList.add('hidden');
+        document.getElementById('empty').classList.remove('hidden');
+      } else {
+        tbody.innerHTML = listings.map(l => `
+          <tr>
+            <td><a href="../property-details.html?id=${l.id}" class="font-medium">${l.title}</a>
+              <div class="text-xs text-muted">${l.estate||''}, ${l.county}</div></td>
+            <td>${l.purpose}</td>
+            <td>${Utils.formatCurrency(l.price)}${l.purpose==='rent'?'/mo':''}</td>
+            <td><span class="status-pill ${l.status}">${l.status}</span></td>
+            <td>${l.views||0}</td>
+            <td>
+              <div class="flex gap-1">
+                <button class="btn btn-ghost btn-sm" onclick="setStatus('${l.id}','published')">Publish</button>
+                <button class="btn btn-ghost btn-sm" onclick="setStatus('${l.id}','occupied')">Occupied</button>
+                <button class="btn btn-ghost btn-sm text-danger" onclick="deleteProp('${l.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>`).join('');
+      }
+      window.setStatus = async (id, status) => {
+        try {
+          await Properties.update(id, { status });
+          location.reload();
+        } catch (e) { Utils.toast(e.message, 'error'); }
+      };
+      window.deleteProp = async (id) => {
+        if (!confirm('Delete this listing?')) return;
+        try {
+          await Properties.remove(id);
+          location.reload();
+        } catch (e) { Utils.toast(e.message, 'error'); }
+      };
+    })();
+  </script>
+
+</body>
+</html>

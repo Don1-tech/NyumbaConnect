@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Landlord Dashboard — NyumbaConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/marketplace.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body class="landlord-dashboard">
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo"><svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg> NyumbaConnect</a>
+      <button class="mobile-menu-btn dashboard-nav-toggle" id="sidebar-toggle" type="button" aria-label="Open dashboard navigation" aria-expanded="false" aria-controls="sidebar">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+      </button>
+      <div class="header-actions">
+        <span class="text-sm text-muted" id="user-name"></span>
+        <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <button class="sidebar-overlay" id="sidebar-overlay" type="button" aria-label="Close dashboard navigation"></button>
+  <div class="dashboard">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-nav">
+        <div class="sidebar-section-title">Workspace</div>
+        <a href="dashboard.html" class="sidebar-link active" aria-current="page">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Overview
+        </a>
+        <a href="listings.html" class="sidebar-link">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+          My Properties
+        </a>
+        <a href="add-property.html" class="sidebar-link">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Add New Property
+        </a>
+        <a href="enquiries.html" class="sidebar-link">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          Viewings & Enquiries
+        </a>
+        <a href="dashboard.html#performance" class="sidebar-link">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          Property Performance
+        </a>
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Account</div>
+          <a href="subscription.html" class="sidebar-link">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+            Subscription & Billing
+          </a>
+          <a href="profile.html" class="sidebar-link">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Profile & Verification
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <div class="dashboard-welcome">
+        <h1>Welcome back, <span id="welcome-name">Landlord</span></h1>
+        <p>Here's an overview of your property listings and activity.</p>
+      </div>
+
+      <div id="sub-banner" class="sub-banner"></div>
+
+      <div class="stats-grid mb-6" id="stats-grid" role="status" aria-label="Loading dashboard statistics">
+        <div class="stat-card"><div class="skeleton" style="height:16px;width:60%"></div><div class="skeleton mt-3" style="height:28px;width:38%"></div></div>
+        <div class="stat-card"><div class="skeleton" style="height:16px;width:60%"></div><div class="skeleton mt-3" style="height:28px;width:38%"></div></div>
+        <div class="stat-card"><div class="skeleton" style="height:16px;width:60%"></div><div class="skeleton mt-3" style="height:28px;width:38%"></div></div>
+        <div class="stat-card"><div class="skeleton" style="height:16px;width:60%"></div><div class="skeleton mt-3" style="height:28px;width:38%"></div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Recent listings</h3>
+            <a href="listings.html" class="btn btn-ghost btn-sm">View all</a>
+          </div>
+          <div class="card-body" id="recent-listings"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Pending viewing requests</h3>
+            <a href="enquiries.html" class="btn btn-ghost btn-sm">View all</a>
+          </div>
+          <div class="card-body" id="recent-enquiries"></div>
+        </div>
+      </div>
+
+      <div class="card mt-6" id="performance">
+        <div class="card-header">
+          <h3>Property performance</h3>
+        </div>
+        <div class="card-body">
+          <div class="chart-placeholder" id="chart">
+            <!-- Simple bar chart via JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/properties.js"></script>
+  <script src="../js/favourites.js"></script>
+  
+  <script>
+    (async function() {
+      if (!Auth.requireAuth('landlord', 'admin')) return;
+      await Auth.init();
+      const user = Auth.getCurrentUser();
+      document.getElementById('user-name').textContent = user.fullName;
+      document.getElementById('welcome-name').textContent = user.fullName.split(' ')[0];
+      const sidebar = document.getElementById('sidebar');
+      const menuButton = document.getElementById('sidebar-toggle');
+      const overlay = document.getElementById('sidebar-overlay');
+      const closeSidebar = () => {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
+        menuButton.setAttribute('aria-expanded', 'false');
+        menuButton.setAttribute('aria-label', 'Open dashboard navigation');
+      };
+      menuButton.addEventListener('click', () => {
+        const isOpen = sidebar.classList.toggle('open');
+        overlay.classList.toggle('open', isOpen);
+        menuButton.setAttribute('aria-expanded', String(isOpen));
+        menuButton.setAttribute('aria-label', isOpen ? 'Close dashboard navigation' : 'Open dashboard navigation');
+      });
+      overlay.addEventListener('click', closeSidebar);
+      sidebar.addEventListener('click', event => {
+        if (event.target.closest('a')) closeSidebar();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeSidebar();
+      });
+
+      const sub = Auth.getSubscriptionStatus();
+      const banner = document.getElementById('sub-banner');
+      if (sub.status === 'none' || sub.status === 'expired') {
+        banner.className = 'sub-banner expired';
+        banner.innerHTML = `<div><strong>${sub.status === 'expired' ? 'Subscription expired' : 'No active subscription'}</strong><br><span class="text-sm">Subscribe to publish listings.</span></div>
+          <a href="subscription.html" class="btn btn-primary btn-sm">Subscribe — KES 1,000/mo</a>`;
+      } else if (sub.status === 'expiring') {
+        banner.className = 'sub-banner expiring';
+        banner.innerHTML = `<div><strong>Expiring in ${sub.daysLeft} days</strong></div>
+          <a href="subscription.html" class="btn btn-secondary btn-sm">Renew</a>`;
+      } else {
+        banner.innerHTML = `<div><strong>Subscription active</strong><br><span class="text-sm">Expires ${Utils.formatDate(sub.expiresAt)}</span></div>
+          <a href="subscription.html" class="btn btn-ghost btn-sm">Manage</a>`;
+      }
+
+      try {
+        const dash = await API.get('/dashboard/landlord');
+        if (!dash.stats) throw new Error('Dashboard statistics response was invalid.');
+        const stats = dash.stats;
+        const statsEl = document.getElementById('stats-grid');
+        statsEl.removeAttribute('role');
+        statsEl.removeAttribute('aria-label');
+        statsEl.innerHTML = `
+          <div class="stat-card"><div class="stat-card-icon">${Utils.icons.building}</div>
+            <div class="stat-card-label">Total listings</div><div class="stat-card-value">${stats.totalListings ?? 0}</div></div>
+          <div class="stat-card"><div class="stat-card-icon">${Utils.icons.check}</div>
+            <div class="stat-card-label">Published</div><div class="stat-card-value">${stats.publishedListings ?? 0}</div></div>
+          <div class="stat-card"><div class="stat-card-icon">${Utils.icons.eye}</div>
+            <div class="stat-card-label">Total views</div><div class="stat-card-value">${Utils.formatNumber(stats.totalViews ?? 0)}</div></div>
+          <div class="stat-card"><div class="stat-card-icon">${Utils.icons.bell}</div>
+            <div class="stat-card-label">Pending viewings</div><div class="stat-card-value">${stats.pendingViewings ?? 0}</div></div>
+        `;
+      } catch (error) {
+        console.error(error);
+        document.getElementById('stats-grid').innerHTML = '<p class="text-muted" role="alert">Could not load dashboard statistics.</p>';
+      }
+
+      try {
+        const listings = await Properties.getMine();
+        const recentEl = document.getElementById('recent-listings');
+        if (!listings.length) {
+          recentEl.innerHTML = '<p class="text-muted text-sm">No listings yet. <a href="add-property.html">Add your first property</a></p>';
+        } else {
+          recentEl.innerHTML = listings.slice(0, 5).map(l => `
+            <div class="activity-item">
+              <div class="activity-content">
+                <p><a href="../property-details.html?id=${encodeURIComponent(l.id)}">${Utils.escapeHtml(l.title)}</a></p>
+                <div class="activity-time">${Utils.formatCurrency(l.price)}${l.purpose==='rent'?'/mo':''} · ${l.views||0} views · <span class="status-pill ${Utils.escapeHtml(l.status)}">${Utils.escapeHtml(l.status)}</span></div>
+              </div>
+            </div>`).join('');
+        }
+        const chart = document.getElementById('chart');
+        const maxViews = Math.max(...listings.map(l => l.views || 0), 1);
+        chart.innerHTML = listings.slice(0, 8).map(l => {
+          const h = Math.max(8, ((l.views || 0) / maxViews) * 180);
+          return `<div class="chart-bar" style="height:${h}px" title="${l.title}: ${l.views||0} views">
+            <span class="chart-bar-label">${(l.estate || l.type || '').slice(0,6)}</span></div>`;
+        }).join('') || '<p class="text-muted">No data yet</p>';
+      } catch (error) {
+        console.error(error);
+        document.getElementById('recent-listings').textContent = 'Could not load your properties.';
+        document.getElementById('chart').textContent = 'Performance data is unavailable.';
+      }
+
+      try {
+        const viewings = await Viewings.mine();
+        const enqEl = document.getElementById('recent-enquiries');
+        const pending = viewings.filter(v => v.status === 'pending');
+        if (!pending.length) {
+          enqEl.innerHTML = '<p class="text-muted text-sm">No pending viewing requests.</p>';
+        } else {
+          enqEl.innerHTML = pending.slice(0, 5).map(e => `
+            <div class="activity-item">
+              <div class="activity-content">
+                <p><strong>${Utils.escapeHtml(e.seekerName)}</strong> — ${Utils.escapeHtml(e.propertyTitle || 'Property')}</p>
+                <div class="activity-time">${Utils.escapeHtml(e.preferredDate)} ${Utils.escapeHtml(e.preferredTime||'')} · ${Utils.formatRelativeTime(e.createdAt)}</div>
+              </div>
+            </div>`).join('');
+        }
+      } catch (error) {
+        console.error(error);
+        document.getElementById('recent-enquiries').textContent = 'Could not load viewing requests.';
+      }
+    })();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browse Properties — NyumbaConnect</title>
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/marketplace.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/public-layout.css" />
+  <meta name="description" content="Search published property listings across Kenya by rent or sale, county, sub-county, property type and price." />
+  <meta property="og:title" content="Discover properties — NyumbaConnect" />
+  <meta property="og:description" content="Search published rental and sale listings across Kenya." />
+</head>
+<body class="public-page">
+  <nc-public-navbar></nc-public-navbar>
+
+  <main class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-12)">
+    <div class="page-header">
+      <div>
+        <h1 id="browse-heading">Discover properties</h1>
+        <p id="browse-description">Search published listings and narrow them to the details that matter to you.</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="open-filters-btn" aria-controls="filter-panel" aria-expanded="false">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        Filters
+      </button>
+    </div>
+
+    <div class="browse-layout">
+      <!-- Filters -->
+      <aside class="filter-panel" id="filter-panel">
+        <div class="filter-mobile-header" id="filter-mobile-header">
+          <strong>Filters</strong>
+          <button class="btn btn-ghost btn-sm" id="close-filters-btn">&times; Close</button>
+        </div>
+        <form id="filter-form">
+          <div class="filter-section">
+            <h4>Purpose</h4>
+            <div class="filter-options">
+              <label class="form-check"><input type="radio" name="purpose" value="" checked /> All</label>
+              <label class="form-check"><input type="radio" name="purpose" value="rent" /> For Rent</label>
+              <label class="form-check"><input type="radio" name="purpose" value="sale" /> For Sale</label>
+            </div>
+          </div>
+          <div class="filter-section">
+            <label class="form-label" for="bathrooms-filter">Bathrooms</label>
+            <select id="bathrooms-filter" name="bathrooms" class="form-select">
+              <option value="">Any</option>
+              <option value="1">1 or more</option>
+              <option value="2">2 or more</option>
+              <option value="3">3 or more</option>
+            </select>
+          </div>
+          <div class="filter-section">
+            <label class="form-check"><input type="checkbox" name="furnished" value="true" /> Furnished</label>
+          </div>
+          <div class="filter-section">
+            <h4>Location</h4>
+            <div class="form-group">
+              <select name="county" class="form-select">
+                <option value="">All Counties</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <select name="subCountyId" class="form-select" disabled>
+                <option value="">Select sub-county</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <input type="text" name="estate" class="form-input" placeholder="Estate / neighbourhood" />
+            </div>
+            <div class="form-group">
+              <input type="search" name="q" class="form-input" placeholder="Search keywords" />
+            </div>
+          </div>
+          <div class="filter-section">
+            <h4>Property type</h4>
+            <div class="filter-options">
+              <label class="form-check"><input type="checkbox" name="type" value="bedsitter" /> Bedsitter</label>
+              <label class="form-check"><input type="checkbox" name="type" value="studio" /> Studio</label>
+              <label class="form-check"><input type="checkbox" name="type" value="1bed" /> 1 Bedroom</label>
+              <label class="form-check"><input type="checkbox" name="type" value="2bed" /> 2 Bedroom</label>
+              <label class="form-check"><input type="checkbox" name="type" value="3bed" /> 3 Bedroom</label>
+              <label class="form-check"><input type="checkbox" name="type" value="serviced_apt" /> Serviced apartment</label>
+              <label class="form-check"><input type="checkbox" name="type" value="maisonette" /> Maisonette</label>
+              <label class="form-check"><input type="checkbox" name="type" value="bungalow" /> Bungalow</label>
+              <label class="form-check"><input type="checkbox" name="type" value="villa" /> Villa</label>
+              <label class="form-check"><input type="checkbox" name="type" value="land" /> Land / Plot</label>
+              <label class="form-check"><input type="checkbox" name="type" value="shop" /> Shop</label>
+              <label class="form-check"><input type="checkbox" name="type" value="office" /> Office</label>
+            </div>
+          </div>
+          <div class="filter-section">
+            <h4>Bedrooms</h4>
+            <div class="filter-options row">
+              <label class="form-check"><input type="radio" name="bedrooms" value="" checked /> Any</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="0" /> Studio</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="1" /> 1</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="2" /> 2</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="3" /> 3</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="4" /> 4</label>
+              <label class="form-check"><input type="radio" name="bedrooms" value="5+" /> 5+</label>
+            </div>
+          </div>
+          <div class="filter-section">
+            <h4>Price range (KES)</h4>
+            <div class="price-range-inputs">
+              <input type="number" name="minPrice" class="form-input" placeholder="Min" min="0" />
+              <span>—</span>
+              <input type="number" name="maxPrice" class="form-input" placeholder="Max" min="0" />
+            </div>
+          </div>
+          <div class="filter-section">
+            <h4>Amenities</h4>
+            <div class="filter-options">
+              <label class="form-check"><input type="checkbox" name="amenities" value="parking" /> Parking</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="security" /> Security</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="water" /> Water</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="internet" /> Internet</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="furnished" /> Furnished</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="pool" /> Pool</label>
+              <label class="form-check"><input type="checkbox" name="amenities" value="lift" /> Lift</label>
+            </div>
+          </div>
+          <div class="filter-section">
+            <label class="form-check"><input type="checkbox" name="verified" value="true" /> Verified only</label>
+          </div>
+          <button type="submit" class="btn btn-primary w-full">Apply filters</button>
+          <button type="button" class="btn btn-ghost w-full mt-2" id="reset-filters">Reset all</button>
+        </form>
+      </aside>
+
+      <!-- Results -->
+      <div>
+        <div class="browse-results-header">
+          <div class="browse-results-count"><strong id="results-count">—</strong> properties found</div>
+          <div class="flex gap-2 items-center">
+            <select id="sort-select" class="form-select" style="width:auto;padding:8px 36px 8px 12px">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="beds_desc">Most bedrooms</option>
+              <option value="views">Most viewed</option>
+            </select>
+          </div>
+        </div>
+        <div id="active-filters" class="flex gap-2 flex-wrap mb-4"></div>
+        <div class="property-grid" id="results-grid"></div>
+        <nav class="browse-pagination" id="browse-pagination" aria-label="Search result pages"></nav>
+        <div id="empty-results" class="empty-state hidden">
+          <h3>No properties match your filters</h3>
+          <p>Try adjusting your search criteria or reset filters.</p>
+          <button class="btn btn-outline mt-4" id="empty-reset">Reset filters</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nc-public-footer></nc-public-footer>
+
+  <script src="js/public-layout.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utilities.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/properties.js"></script>
+  <script src="js/favourites.js"></script>
+  <script src="shared/kenya-locations.js"></script>
+  <script src="js/locations.js"></script>
+  <script>
+    (function() {
+      const filterPanel = document.getElementById('filter-panel');
+      const filterToggle = document.getElementById('open-filters-btn');
+      function closeFilters(returnFocus) {
+        filterPanel.classList.remove('mobile-open');
+        filterToggle.setAttribute('aria-expanded', 'false');
+        if (returnFocus) filterToggle.focus();
+      }
+      filterToggle.addEventListener('click', () => {
+        document.getElementById('filter-panel').classList.add('mobile-open');
+        filterToggle.setAttribute('aria-expanded', 'true');
+        document.querySelector('#filter-panel input, #filter-panel select')?.focus();
+      });
+      document.getElementById('close-filters-btn').addEventListener('click', () => {
+        closeFilters(true);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && filterPanel.classList.contains('mobile-open')) closeFilters(true);
+      });
+
+      // Parse URL params
+      const params = new URLSearchParams(window.location.search);
+      const form = document.getElementById('filter-form');
+      let currentPage = Math.max(1, Number(params.get('page')) || 1);
+      const purpose = params.get('purpose');
+      if (purpose === 'rent') {
+        document.title = 'Rental listings in Kenya — NyumbaConnect';
+        document.querySelector('meta[name="description"]').content = 'Browse rental property listings across Kenya by monthly price, county, sub-county and property type.';
+        document.getElementById('browse-heading').textContent = 'Homes and properties for rent';
+        document.getElementById('browse-description').textContent = 'Find rental listings by location, property type and monthly price.';
+      } else if (purpose === 'sale') {
+        document.title = 'Properties for sale in Kenya — NyumbaConnect';
+        document.querySelector('meta[name="description"]').content = 'Explore houses, apartments and land for sale across Kenya by location, property type and price.';
+        document.getElementById('browse-heading').textContent = 'Properties for sale';
+        document.getElementById('browse-description').textContent = 'Explore homes and land for sale across Kenya.';
+      } else {
+        document.title = 'Discover properties in Kenya — NyumbaConnect';
+        document.querySelector('meta[name="description"]').content = 'Search published property listings across Kenya by rent or sale, county, sub-county, property type and price.';
+      }
+      NyumbaLocations.bindCountySubCounty(form.county, form.subCountyId, {
+        countyPlaceholder: 'All Counties',
+        subCountyPlaceholder: 'All Sub-counties',
+        countyCode: params.get('countyCode') || '',
+        subCountyId: params.get('subCountyId') || ''
+      });
+      if (!params.get('countyCode') && params.get('county')) {
+        const county = NyumbaLocations.counties.find(item =>
+          item.code === params.get('county') ||
+          [item.name, ...item.aliases].some(name => name.toLowerCase() === params.get('county').toLowerCase())
+        );
+        if (county) {
+          form.county.value = county.code;
+          form.county.dispatchEvent(new Event('change'));
+        }
+      }
+      if (params.get('purpose')) {
+        const radio = form.querySelector(`input[name="purpose"][value="${params.get('purpose')}"]`);
+        if (radio) radio.checked = true;
+      }
+      if (params.get('subCountyId')) form.subCountyId.value = params.get('subCountyId');
+      if (params.get('estate')) form.estate.value = params.get('estate');
+      if (params.get('q')) form.q.value = params.get('q');
+      params.getAll('type').flatMap(value => value.split(',')).forEach(type => {
+        const checkbox = [...form.querySelectorAll('input[name="type"]')]
+          .find(input => input.value === type);
+        if (checkbox) checkbox.checked = true;
+      });
+      if (params.get('minPrice')) form.minPrice.value = params.get('minPrice');
+      if (params.get('maxPrice')) form.maxPrice.value = params.get('maxPrice');
+      if (params.get('bedrooms')) {
+        const input = form.querySelector(`input[name="bedrooms"][value="${params.get('bedrooms')}"]`);
+        if (input) input.checked = true;
+      }
+      if (params.get('bathrooms')) form.bathrooms.value = params.get('bathrooms');
+      if (params.get('furnished') === 'true') form.furnished.checked = true;
+      if (params.get('verified') === 'true') form.verified.checked = true;
+      params.getAll('amenities').flatMap(value => value.split(',')).forEach(amenity => {
+        const checkbox = [...form.querySelectorAll('input[name="amenities"]')]
+          .find(input => input.value === amenity);
+        if (checkbox) checkbox.checked = true;
+      });
+      if (params.get('sort')) document.getElementById('sort-select').value = params.get('sort');
+
+      function getFilters() {
+        const fd = new FormData(form);
+        const types = fd.getAll('type');
+        const amenities = fd.getAll('amenities');
+        return {
+          purpose: fd.get('purpose') || undefined,
+          countyCode: fd.get('county') || undefined,
+          subCountyId: fd.get('subCountyId') || undefined,
+          estate: fd.get('estate') || undefined,
+          q: fd.get('q') || undefined,
+          type: types.length ? types : undefined,
+          bedrooms: fd.get('bedrooms') || undefined,
+          bathrooms: fd.get('bathrooms') || undefined,
+          minPrice: fd.get('minPrice') || undefined,
+          maxPrice: fd.get('maxPrice') || undefined,
+          amenities: amenities.length ? amenities : undefined,
+          furnished: fd.get('furnished') === 'true' || undefined,
+          verified: fd.get('verified') === 'true' || undefined,
+          sort: document.getElementById('sort-select').value,
+          page: currentPage,
+          limit: 24
+        };
+      }
+
+      function syncSearchUrl(filters) {
+        const next = new URLSearchParams();
+        Object.entries(filters).forEach(([key, value]) => {
+          if (value == null || value === '') return;
+          if (Array.isArray(value)) value.forEach(item => next.append(key, item));
+          else next.set(key, value);
+        });
+        const query = next.toString();
+        history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+      }
+
+      const pagination = document.getElementById('browse-pagination');
+      pagination.addEventListener('click', event => {
+        const button = event.target.closest('button[data-page]');
+        if (!button || button.disabled) return;
+        currentPage = Number(button.dataset.page);
+        render();
+        document.querySelector('.browse-results-header').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      async function render() {
+        const filters = getFilters();
+        syncSearchUrl(filters);
+        const grid = document.getElementById('results-grid');
+        const empty = document.getElementById('empty-results');
+        document.getElementById('results-count').textContent = 'Loading…';
+        pagination.innerHTML = '';
+        grid.setAttribute('aria-busy', 'true');
+        grid.setAttribute('aria-label', 'Updating property listings');
+        grid.innerHTML = Array.from({ length: 6 }, () => `
+          <div class="property-skeleton" aria-hidden="true">
+            <div class="skeleton skeleton-photo"></div>
+            <div class="skeleton skeleton-line short"></div>
+            <div class="skeleton skeleton-line long"></div>
+            <div class="skeleton skeleton-line medium"></div>
+          </div>`).join('');
+        empty.classList.add('hidden');
+        try {
+          const result = await Properties.search(filters);
+          if (!Array.isArray(result.data)) throw new Error('The property listings response was invalid.');
+          const results = result.data;
+          document.getElementById('results-count').textContent = result.meta?.total ?? results.length;
+          const pageCount = Math.max(1, Number(result.meta?.pages) || 1);
+          currentPage = Math.min(currentPage, pageCount);
+          filters.page = currentPage;
+          syncSearchUrl(filters);
+          pagination.innerHTML = pageCount > 1
+            ? `<button type="button" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''}>Previous</button>
+              <span>Page ${currentPage} of ${pageCount}</span>
+              <button type="button" data-page="${currentPage + 1}" ${currentPage >= pageCount ? 'disabled' : ''}>Next</button>`
+            : '';
+          grid.removeAttribute('aria-busy');
+          grid.removeAttribute('aria-label');
+          if (results.length === 0) {
+            grid.innerHTML = '';
+            empty.classList.remove('hidden');
+          } else {
+            empty.classList.add('hidden');
+            grid.innerHTML = results.map(p => Utils.renderPropertyCard(p, { isFavourite: false })).join('');
+          }
+        } catch (e) {
+          console.error(e);
+          document.getElementById('results-count').textContent = '—';
+          grid.removeAttribute('aria-busy');
+          grid.removeAttribute('aria-label');
+          pagination.innerHTML = '';
+          empty.classList.add('hidden');
+          const errorMessage = document.createElement('p');
+          errorMessage.className = 'browse-search-error';
+          errorMessage.setAttribute('role', 'alert');
+          errorMessage.textContent = 'Could not load property listings. Check your connection and try again.';
+          const retryButton = document.createElement('button');
+          retryButton.className = 'btn btn-outline';
+          retryButton.type = 'button';
+          retryButton.textContent = 'Try again';
+          retryButton.addEventListener('click', render);
+          grid.replaceChildren(errorMessage, retryButton);
+          Utils.toast(e.message || 'Search failed', 'error');
+        } finally {
+          closeFilters(false);
+        }
+      }
+
+      form.addEventListener('submit', (e) => { e.preventDefault(); currentPage = 1; render(); });
+      document.getElementById('sort-select').addEventListener('change', () => { currentPage = 1; render(); });
+      function resetFilters() {
+        form.reset();
+        form.county.value = '';
+        form.county.dispatchEvent(new Event('change'));
+        currentPage = 1;
+        render();
+      }
+      document.getElementById('reset-filters').addEventListener('click', resetFilters);
+      document.getElementById('empty-reset').addEventListener('click', resetFilters);
+
+      render();
+    })();
+  </script>
+</body>
+</html>

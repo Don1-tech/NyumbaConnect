@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscription — NyumbaConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo"><svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg> NyumbaConnect</a>
+      <div class="header-actions">
+        <a href="dashboard.html" class="btn btn-ghost btn-sm">Dashboard</a>
+        <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">Log out</button>
+      </div>
+    </div>
+  </header>
+  <div class="container" style="max-width:560px;padding-top:var(--space-8);padding-bottom:var(--space-12)">
+    <h1 class="mb-2">Free customer access</h1>
+    <p class="text-muted mb-6">Renters and buyers do not pay a subscription to use NyumbaConnect.</p>
+    <div class="card mb-6">
+      <div class="card-body">
+        <ul class="pricing-features">
+          <li>Browse property previews and search across Kenya</li>
+          <li>View full details after signing in and verifying your email</li>
+          <li>Save favourites and request viewings at no charge</li>
+          <li>Send enquiries to verified, active listings at no charge</li>
+        </ul>
+      </div>
+    </div>
+    <a class="btn btn-primary w-full" href="../browse.html">Browse properties</a>
+  </div>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+/* Responsive breakpoints */
+
+@media (max-width: 1024px) {
+  .customer-dashboard .nav {
+    display: none;
+  }
+
+  .customer-dashboard .mobile-menu-btn,
+  .landlord-dashboard .dashboard-nav-toggle {
+    display: flex;
+  }
+
+  .customer-dashboard .mobile-nav {
+    display: block;
+  }
+
+  .browse-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-panel {
+    display: none;
+  }
+
+  .filter-panel.mobile-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    border-radius: 0;
+    overflow-y: auto;
+    padding-top: 60px;
+  }
+
+  .filter-mobile-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    padding: 12px 16px;
+    border-bottom: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 2001;
+  }
+
+  .property-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .property-info-card {
+    position: static;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: var(--header-height);
+    z-index: 1500;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--bg-overlay);
+    z-index: 1499;
+  }
+
+  .sidebar-overlay.open {
+    display: block;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --container-padding: 1rem;
+    --header-height: 56px;
+  }
+
+  .nav {
+    display: none;
+  }
+
+  .public-page .header-inner {
+    gap: 12px;
+  }
+
+  .public-page .header-actions {
+    display: none;
+  }
+
+  .public-page .logo {
+    font-size: var(--text-base);
+  }
+
+  .mobile-menu-btn {
+    display: flex;
+  }
+
+  .mobile-nav {
+    display: block;
+  }
+
+  .hero {
+    padding: var(--space-10) 0;
+  }
+
+  .hero-search {
+    flex-direction: column;
+  }
+
+  .hero-search .btn {
+    width: 100%;
+  }
+
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .grid-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+
+  .property-gallery {
+    grid-template-columns: 1fr;
+  }
+
+  .property-gallery-main {
+    grid-row: auto;
+    aspect-ratio: 16/10;
+  }
+
+  .property-gallery-thumb {
+    display: none;
+  }
+
+  .page-header {
+    flex-direction: column;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .main-content {
+    padding: var(--space-4);
+  }
+
+  .auth-card {
+    padding: var(--space-6);
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .steps {
+    gap: 4px;
+  }
+
+  .step span:not(.step-number) {
+    display: none;
+  }
+
+  .header-actions .btn span {
+    display: none;
+  }
+
+  .header-actions .btn {
+    padding: 8px 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .landlord-dashboard .header-inner,
+  .customer-dashboard .header-inner,
+  .admin-dashboard .header-inner {
+    gap: 8px;
+    padding-inline: var(--space-3);
+  }
+
+  .landlord-dashboard .logo,
+  .customer-dashboard .logo,
+  .admin-dashboard .logo {
+    gap: 6px;
+    font-size: var(--text-sm);
+  }
+
+  .landlord-dashboard .logo-mark,
+  .customer-dashboard .logo-mark,
+  .admin-dashboard .logo-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .landlord-dashboard .dashboard-nav-toggle,
+  .customer-dashboard .mobile-menu-btn {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+  }
+
+  .landlord-dashboard .header-actions,
+  .customer-dashboard .header-actions,
+  .admin-dashboard .header-actions {
+    gap: 0;
+    margin-left: auto;
+  }
+
+  .landlord-dashboard .header-actions #user-name,
+  .customer-dashboard .header-actions #user-name {
+    display: none;
+  }
+
+  .landlord-dashboard .header-actions .btn,
+  .customer-dashboard .header-actions .btn,
+  .admin-dashboard .header-actions .btn {
+    padding: 6px;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .property-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .category-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .hero-stats {
+    gap: var(--space-4);
+  }
+
+  .hero-stat-value {
+    font-size: var(--text-xl);
+  }
+
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    max-width: none;
+  }
+}
+
+/* Print */
+@media print {
+  .header,
+  .sidebar,
+  .footer,
+  .btn,
+  .main-content {
+    padding: 0;
+  }
+}
