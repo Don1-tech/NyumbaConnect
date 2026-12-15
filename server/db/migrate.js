@@ -1,7 +1,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { getPool, closePool } = require('./index');
+const { getDirectPool, closePool } = require('./index');
 const locations = require('../../shared/kenya-locations');
 
 const schema = `
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 );
 CREATE TABLE IF NOT EXISTS subscription_plans (
   plan_id TEXT PRIMARY KEY,
-  category TEXT NOT NULL CHECK(category IN ('rental','sale')),
+  category TEXT NOT NULL CHECK(category IN ('rental','sale','legacy')),
   name TEXT NOT NULL,
   amount_kes INTEGER NOT NULL CHECK(amount_kes >= 0),
   billing_period_days INTEGER NOT NULL DEFAULT 30 CHECK(billing_period_days > 0),
@@ -71,6 +71,19 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE subscriptions DROP CONSTRAINT IF EXISTS subscriptions_status_check;
+ALTER TABLE subscriptions
+  ADD CONSTRAINT subscriptions_status_check
+  CHECK (status IN (
+    'trial_active',
+    'trial_expired',
+    'pending',
+    'active',
+    'overdue',
+    'expired',
+    'cancelled',
+    'payment_failed',
+    'pending_verification'
+  ));
 CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON subscriptions(status);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_expiry ON subscriptions(expires_at);
 CREATE TABLE IF NOT EXISTS payments (
@@ -194,14 +207,19 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
 async function migrate() {
   const connectionString = process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL or DIRECT_DATABASE_URL is required');
-  process.env.DATABASE_URL = connectionString;
-  const pool = getPool();
+  const pool = getDirectPool();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(schema);
     await client.query('INSERT INTO subscription_plans(plan_id,category,name,amount_kes,billing_period_days,active) VALUES($1,$2,$3,$4,$5,$6),($7,$8,$9,$10,$11,$12) ON CONFLICT(plan_id) DO NOTHING',
       ['rental_monthly','rental','Rental landlord',3000,30,true,'sale_monthly','sale','Property seller',10000,30,true]);
+
+    await client.query(
+      'INSERT INTO subscription_plans(plan_id,category,name,amount_kes,billing_period_days,active) VALUES($1,$2,$3,$4,$5,$6),($7,$8,$9,$10,$11,$12) ON CONFLICT(plan_id) DO NOTHING',
+      ['landlord_monthly','legacy','Legacy landlord plan',1000,30,false,
+       'seeker_monthly','legacy','Legacy seeker plan',200,30,false]
+    );
     for (const county of locations) {
       await client.query(
         'INSERT INTO location_counties(county_code,county_name,canonical_name,aliases,is_active) VALUES($1,$2,$3,$4,true) ON CONFLICT(county_code) DO NOTHING',

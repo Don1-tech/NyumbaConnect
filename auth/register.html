@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Register — NyumbaConnect</title>
+  <title>Register â€” NyumbaConnect</title>
   <meta name="description" content="Create a free NyumbaConnect account as a renter, buyer, landlord or authorised property agent." />
   <meta name="theme-color" content="#2f6b4f" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -129,6 +129,21 @@
         <button type="submit" class="btn btn-primary w-full btn-lg auth-submit" id="submit-btn">Create account</button>
       </form>
 
+      <section id="registration-result" hidden role="status" aria-live="polite">
+        <h2>Check your email</h2>
+        <p id="registration-result-message">
+          Your account has been created. Verify your email address before signing in.
+        </p>
+        <p id="registration-email"></p>
+        <button type="button" class="btn btn-primary w-full" id="resend-verification">
+          Resend verification email
+        </button>
+        <p id="resend-verification-message" role="status" aria-live="polite"></p>
+        <p class="text-center mt-6 text-sm">
+          Already verified? <a href="login.html">Log in</a>
+        </p>
+      </section>
+
       <div class="auth-divider"><span>or register with</span></div>
       <div id="google-auth" class="google-auth-slot"></div>
       <p id="google-auth-message" class="auth-provider-note" role="status" aria-live="polite"></p>
@@ -222,20 +237,55 @@
       }
     );
 
+    const registrationResult = document.getElementById('registration-result');
+    const registrationResultMessage = document.getElementById('registration-result-message');
+    const registrationEmail = document.getElementById('registration-email');
+    const resendButton = document.getElementById('resend-verification');
+    const resendMessage = document.getElementById('resend-verification-message');
+
+    let pendingVerificationEmail = '';
+
+    resendButton.addEventListener('click', async () => {
+      if (!pendingVerificationEmail) return;
+
+      resendButton.disabled = true;
+      resendButton.textContent = 'Sending...';
+      resendMessage.textContent = '';
+
+      try {
+        const response = await API.post('/auth/resend-verification', {
+          email: pendingVerificationEmail
+        });
+
+        resendMessage.textContent = response.message ||
+          'If the account needs verification, a new email has been requested.';
+      } catch (error) {
+        resendMessage.textContent = error.message ||
+          'Unable to request another verification email.';
+      } finally {
+        resendButton.disabled = false;
+        resendButton.textContent = 'Resend verification email';
+      }
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       registerError.hidden = true;
-      if (passwordInput.value !== confirmInput.value) {
+
+      if (!googleCredential && passwordInput.value !== confirmInput.value) {
         registerError.textContent = 'Passwords do not match.';
         registerError.hidden = false;
         confirmInput.focus();
         return;
       }
+
       submitButton.disabled = true;
-      submitButton.textContent = 'Creating account…';
+      submitButton.textContent = 'Creating account...';
+
       const fd = new FormData(e.target);
+
       try {
-        const user = await Auth.register({
+        const result = await Auth.register({
           fullName: fd.get('fullName'),
           email: fd.get('email'),
           phone: fd.get('phone'),
@@ -253,18 +303,47 @@
           identityNumber: fd.get('identityNumber'),
           googleCredential
         });
+
+        const user = result.user;
+
+        if (result.verificationRequired) {
+          pendingVerificationEmail = user.email;
+          registrationEmail.textContent = user.email;
+
+          registrationResultMessage.textContent =
+            result.emailDelivery?.delivered
+              ? 'Your account has been created. A verification link has been sent to your email. Open that email and follow the link before logging in.'
+              : 'Your account has been created, but email delivery could not be confirmed. You can request another verification email below.';
+
+          form.hidden = true;
+          registrationResult.hidden = false;
+
+          const divider = document.querySelector('.auth-divider');
+          if (divider) divider.hidden = true;
+
+          document.getElementById('google-auth').hidden = true;
+          document.getElementById('google-auth-message').hidden = true;
+
+          return;
+        }
+
         Utils.toast(
           user.role === 'landlord'
             ? 'Account created. Your landlord profile is pending verification.'
             : 'Account created successfully!',
           user.role === 'landlord' ? 'info' : 'success'
         );
+
         setTimeout(() => {
-          if (user.role === 'landlord') location.assign('/landlord/dashboard.html');
-          else location.assign('/discover');
+          if (user.role === 'landlord') {
+            location.assign('/landlord/dashboard.html');
+          } else {
+            location.assign('/discover');
+          }
         }, 250);
+
       } catch (err) {
-        registerError.textContent = err.message;
+        registerError.textContent = err.message || 'Unable to create your account.';
         registerError.hidden = false;
         submitButton.disabled = false;
         submitButton.textContent = 'Create account';

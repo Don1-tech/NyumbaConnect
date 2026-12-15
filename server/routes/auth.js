@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
@@ -6,6 +6,7 @@ const { OAuth2Client } = require('google-auth-library');
 const { query, withTransaction } = require('../db');
 const { signToken, authRequired, publicUser, hasActiveSubscription } = require('../middleware/auth');
 const { resolveLocation } = require('../services/locations');
+const { emailAdapter } = require('../services/notifications');
 
 const router = express.Router();
 
@@ -13,72 +14,187 @@ function validateEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+function appUrl(req, path) {
+  const base = String(process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  return `${base}${path}`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+async function createEmailToken(client, table, userId, lifetime) {
+  if (!['email_verification_tokens', 'password_reset_tokens'].includes(table)) {
+    throw new Error('Unsupported email token table');
+  }
+
+  await client.query(
+    `UPDATE ${table} SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL`,
+    [userId]
+  );
+
+  const token = crypto.randomBytes(32).toString('hex');
+  await client.query(
+    `INSERT INTO ${table}(id,user_id,token,expires_at)
+     VALUES($1,$2,$3,NOW()+$4::interval)`,
+    [uuid(), userId, hashToken(token), lifetime]
+  );
+
+  return token;
+}
+
+async function sendAccountEmail(req, user, token, type) {
+  const isReset = type === 'reset';
+  const path = isReset ? '/auth/reset-password.html' : '/auth/verify-email.html';
+  const link = `${appUrl(req, path)}?token=${encodeURIComponent(token)}`;
+  const action = isReset ? 'Reset your password' : 'Verify your email address';
+  const subject = isReset ? 'Reset your NyumbaConnect password' : 'Verify your NyumbaConnect email';
+  const expiry = isReset ? '1 hour' : '24 hours';
+
+  const text = [
+    `Hello ${user.full_name || 'there'},`,
+    '',
+    isReset
+      ? 'We received a request to reset your NyumbaConnect password.'
+      : 'Thank you for creating a NyumbaConnect account. Please verify your email address.',
+    '',
+    `${action}: ${link}`,
+    '',
+    `This link expires in ${expiry}.`,
+    isReset ? 'If you did not request this reset, you can ignore this email.' : 'If you did not create this account, you can ignore this email.',
+    '',
+    'NyumbaConnect'
+  ].join('\n');
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:28px;color:#243047">
+      <h2 style="margin-bottom:16px">NyumbaConnect</h2>
+      <p>Hello ${escapeHtml(user.full_name || 'there')},</p>
+      <p>${isReset
+        ? 'We received a request to reset your NyumbaConnect password.'
+        : 'Thank you for creating a NyumbaConnect account. Please verify your email address.'}</p>
+      <p style="margin:28px 0">
+        <a href="${escapeHtml(link)}"
+           style="display:inline-block;padding:13px 22px;background:#2563a6;color:#fff;text-decoration:none;border-radius:6px">
+          ${action}
+        </a>
+      </p>
+      <p>This link expires in ${expiry}.</p>
+      <p>${isReset
+        ? 'If you did not request this reset, you can ignore this email.'
+        : 'If you did not create this account, you can ignore this email.'}</p>
+      <p style="margin-top:30px">NyumbaConnect</p>
+    </div>`;
+
+  return emailAdapter({ to: user.email, subject, text, html });
+}
+
 router.post('/register', async (req, res, next) => {
   try {
     const b = req.body || {};
-    let googleProfile=null;
-    if(b.googleCredential){
-      const clientId=String(process.env.GOOGLE_CLIENT_ID||'').trim();
-      if(!clientId)return res.status(503).json({error:{code:'GOOGLE_NOT_CONFIGURED',message:'Google sign-in is not configured'}});
-      try{
-        const ticket=await new OAuth2Client(clientId).verifyIdToken({idToken:b.googleCredential,audience:clientId});
-        const payload=ticket.getPayload();
-        if(!payload?.sub||!payload.email||payload.email_verified!==true)return res.status(401).json({error:{code:'GOOGLE_EMAIL_UNVERIFIED',message:'Google must verify the email address'}});
-        googleProfile={subject:payload.sub,email:payload.email.toLowerCase(),fullName:payload.name||payload.email};
-      }catch{return res.status(401).json({error:{code:'INVALID_GOOGLE_CREDENTIAL',message:'Google could not verify this credential'}});}
+    let googleProfile = null;
+
+    if (b.googleCredential) {
+      const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+      if (!clientId) {
+        return res.status(503).json({ error: { code: 'GOOGLE_NOT_CONFIGURED', message: 'Google sign-in is not configured' } });
+      }
+
+      try {
+        const ticket = await new OAuth2Client(clientId).verifyIdToken({
+          idToken: b.googleCredential,
+          audience: clientId
+        });
+        const payload = ticket.getPayload();
+
+        if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+          return res.status(401).json({ error: { code: 'GOOGLE_EMAIL_UNVERIFIED', message: 'Google must verify the email address' } });
+        }
+
+        googleProfile = {
+          subject: payload.sub,
+          email: payload.email.toLowerCase(),
+          fullName: payload.name || payload.email
+        };
+      } catch {
+        return res.status(401).json({ error: { code: 'INVALID_GOOGLE_CREDENTIAL', message: 'Google could not verify this credential' } });
+      }
     }
+
     const role = b.role === 'landlord' ? 'landlord' : 'seeker';
-    const fullName=googleProfile?.fullName||b.fullName;
-    const email=googleProfile?.email||b.email;
+    const fullName = googleProfile?.fullName || b.fullName;
+    const email = googleProfile?.email || b.email;
+
     if (!fullName || !email || (!b.password && !googleProfile)) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Name, email and password are required' } });
     }
-    if (!validateEmail(email)) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid email address' } });
+    if (!validateEmail(email)) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid email address' } });
+    }
     if (!b.phone || !/^[+()\d\s-]{7,20}$/.test(b.phone)) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter a valid phone number' } });
     }
-    if (!googleProfile&&!b.password || (!googleProfile&&b.password.length < 8)) {
+    if (!googleProfile && (!b.password || b.password.length < 8)) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Password must be at least 8 characters' } });
     }
     if (b.confirmPassword != null && b.password !== b.confirmPassword) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Passwords do not match' } });
     }
-    if (role && !['landlord','seeker'].includes(role)) {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Role must be landlord or seeker' } });
-    }
+
     const location = resolveLocation(b.countyCode, b.subCountyId);
     if (location.error || !location.subCounty) {
       return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: location.error || 'Select a sub-county' } });
     }
 
     let identityHash = null;
+
     if (role === 'landlord') {
-      if (!b.residentialAddress || !b.identityNumber || !['national_id','passport'].includes(b.identityType)) {
+      if (!b.residentialAddress || !b.identityNumber || !['national_id', 'passport'].includes(b.identityType)) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Residential address and identity details are required' } });
       }
       if (!process.env.LANDLORD_ID_HMAC_KEY || process.env.LANDLORD_ID_HMAC_KEY.length < 32) {
         return res.status(503).json({ error: { code: 'IDENTITY_DEDUP_NOT_CONFIGURED', message: 'Landlord identity verification is not configured' } });
       }
-      const normalized = String(b.identityNumber).normalize('NFKC').toUpperCase().replace(/[\s-]/g,'');
+
+      const normalized = String(b.identityNumber).normalize('NFKC').toUpperCase().replace(/[\s-]/g, '');
       if (!/^[A-Z0-9]{5,24}$/.test(normalized)) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Identity number format is invalid' } });
       }
+
       identityHash = crypto.createHmac('sha256', process.env.LANDLORD_ID_HMAC_KEY).update(normalized).digest('hex');
     }
 
-    const registeredEmail=email.trim().toLowerCase();
+    const registeredEmail = email.trim().toLowerCase();
     const id = uuid();
-    const passwordHash = await bcrypt.hash(googleProfile?crypto.randomBytes(48).toString('base64url'):b.password, 12);
-    const user = await withTransaction(async client => {
-      const existing = await client.query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)', [registeredEmail]);
+    const passwordHash = await bcrypt.hash(
+      googleProfile ? crypto.randomBytes(48).toString('base64url') : b.password,
+      12
+    );
+
+    const registration = await withTransaction(async client => {
+      const existing = await client.query(
+        'SELECT id FROM users WHERE LOWER(email)=LOWER($1)',
+        [registeredEmail]
+      );
+
       if (existing.rows[0]) {
         const error = new Error('Email already registered');
         error.status = 409;
         error.code = 'VALIDATION_ERROR';
         throw error;
       }
+
       if (identityHash) {
-        const duplicate = await client.query('SELECT id FROM users WHERE identity_hash=$1', [identityHash]);
+        const duplicate = await client.query(
+          'SELECT id FROM users WHERE identity_hash=$1',
+          [identityHash]
+        );
         if (duplicate.rows[0]) {
           const error = new Error('This identity is already associated with a landlord account');
           error.status = 409;
@@ -86,143 +202,330 @@ router.post('/register', async (req, res, next) => {
           throw error;
         }
       }
+
       const result = await client.query(`
         INSERT INTO users (
           id,full_name,email,phone,password_hash,role,account_type,business_name,location,
           county_code,subcounty_id,preferred_location,property_interest,identity_type,identity_hash,
           landlord_verification_status,residential_address,google_sub,email_verified,verified
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,false,false)
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,false)
         RETURNING *`,
-        [id,fullName.trim(),registeredEmail,b.phone.trim(),passwordHash,role,b.accountType || null,b.businessName || null,
-         role === 'seeker' ? b.preferredLocation : `${location.county.name}, ${location.subCounty.name}`,
-         location.county.code,location.subCounty.id,role === 'seeker' ? b.preferredLocation : null,
-         role === 'seeker' ? b.propertyInterest : null,         role === 'landlord' ? b.identityType : null,
-         identityHash,role === 'landlord' ? 'pending' : 'not_started',
-         role === 'landlord' ? b.residentialAddress.trim() : null,
-         googleProfile?.subject||null]);
-      if(!googleProfile){
-        const token=uuid();
-        await client.query(
-          'INSERT INTO email_verification_tokens(id,user_id,token,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL \'1 day\')',
-          [uuid(),id,token]);
-        result.rows[0]._verificationToken=token;
-      }else{
-        await client.query('UPDATE users SET email_verified=true WHERE id=$1',[id]);
-        result.rows[0].email_verified=true;
+        [
+          id, fullName.trim(), registeredEmail, b.phone.trim(), passwordHash, role,
+          b.accountType || null, b.businessName || null,
+          role === 'seeker' ? b.preferredLocation : `${location.county.name}, ${location.subCounty.name}`,
+          location.county.code, location.subCounty.id,
+          role === 'seeker' ? b.preferredLocation : null,
+          role === 'seeker' ? b.propertyInterest : null,
+          role === 'landlord' ? b.identityType : null,
+          identityHash,
+          role === 'landlord' ? 'pending' : 'not_started',
+          role === 'landlord' ? b.residentialAddress.trim() : null,
+          googleProfile?.subject || null,
+          !!googleProfile
+        ]
+      );
+
+      let verificationToken = null;
+      if (!googleProfile) {
+        verificationToken = await createEmailToken(
+          client,
+          'email_verification_tokens',
+          id,
+          '24 hours'
+        );
       }
-      return result.rows[0];
+
+      return { user: result.rows[0], verificationToken };
     });
-    res.status(201).json({
-      user: publicUser(user),
-      accessToken: signToken(user),
-      verificationToken: process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_EMAIL_VERIFICATION === 'true'
-        ? user._verificationToken : undefined
+
+    if (googleProfile) {
+      return res.status(201).json({
+        user: publicUser(registration.user),
+        accessToken: signToken(registration.user),
+        verificationRequired: false
+      });
+    }
+
+    let emailDelivery = { configured: false, delivered: false };
+    try {
+      emailDelivery = await sendAccountEmail(req, registration.user, registration.verificationToken, 'verify');
+    } catch (emailError) {
+      console.error('Registration verification email failed:', emailError.message);
+      emailDelivery = { configured: true, delivered: false };
+    }
+
+    return res.status(201).json({
+      user: publicUser(registration.user),
+      verificationRequired: true,
+      emailDelivery
     });
   } catch (error) {
-    if (error.status) return res.status(error.status).json({ error: { code: error.code || 'VALIDATION_ERROR', message: error.message } });
+    if (error.status) {
+      return res.status(error.status).json({
+        error: { code: error.code || 'VALIDATION_ERROR', message: error.message }
+      });
+    }
+    next(error);
+  }
+});
+
+router.post('/resend-verification', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+
+    if (validateEmail(email)) {
+      const found = await query(
+        'SELECT id,full_name,email,email_verified FROM users WHERE LOWER(email)=LOWER($1)',
+        [email]
+      );
+
+      if (found.rows[0] && !found.rows[0].email_verified) {
+        const user = found.rows[0];
+        const token = await withTransaction(client =>
+          createEmailToken(client, 'email_verification_tokens', user.id, '24 hours')
+        );
+
+        try {
+          await sendAccountEmail(req, user, token, 'verify');
+        } catch (emailError) {
+          console.error('Resend verification email failed:', emailError.message);
+        }
+      }
+    }
+
+    res.json({ message: 'If the account exists and needs verification, a verification email has been sent.' });
+  } catch (error) {
     next(error);
   }
 });
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { email,password } = req.body || {};
-    if (!email || !password) return res.status(400).json({ error: { code:'VALIDATION_ERROR', message:'Email and password required' } });
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Email and password required' } });
+    }
+
     const result = await query('SELECT * FROM users WHERE LOWER(email)=LOWER($1)', [email.trim()]);
     const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password,user.password_hash))) {
-      return res.status(401).json({ error:{ code:'UNAUTHORIZED', message:'Invalid email or password' } });
+
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' } });
     }
-    if (!user.email_verified) return res.status(403).json({ error:{ code:'EMAIL_VERIFICATION_REQUIRED', message:'Verify your email address before signing in' } });
-    if (user.suspended) return res.status(403).json({ error:{ code:'FORBIDDEN', message:'Account suspended' } });
-    res.json({ user:publicUser(user), accessToken:signToken(user) });
-  } catch (error) { next(error); }
+    if (!user.email_verified) {
+      return res.status(403).json({ error: { code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Verify your email address before signing in' } });
+    }
+    if (user.suspended) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Account suspended' } });
+    }
+
+    res.json({ user: publicUser(user), accessToken: signToken(user) });
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.post('/logout', authRequired, async (req,res,next) => {
+router.post('/logout', authRequired, async (req, res, next) => {
   try {
-    await query('UPDATE users SET token_version=token_version+1,updated_at=NOW() WHERE id=$1',[req.user.id]);
-    res.json({ ok:true });
-  } catch (error) { next(error); }
+    await query(
+      'UPDATE users SET token_version=token_version+1,updated_at=NOW() WHERE id=$1',
+      [req.user.id]
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.get('/me', authRequired, async (req,res,next) => {
+router.get('/me', authRequired, async (req, res, next) => {
   try {
     const sub = await hasActiveSubscription(req.user.id);
-    res.json({ user:publicUser(req.user), subscription:sub ? { id:sub.id,status:sub.status,expiresAt:sub.expires_at } : null });
-  } catch (error) { next(error); }
+    res.json({
+      user: publicUser(req.user),
+      subscription: sub ? { id: sub.id, status: sub.status, expiresAt: sub.expires_at } : null
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.post('/forgot-password', async (req,res,next) => {
+router.post('/forgot-password', async (req, res, next) => {
   try {
-    const email = req.body?.email;
-    if (email) {
-      const found = await query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)',[email.trim()]);
+    const email = String(req.body?.email || '').trim().toLowerCase();
+
+    if (validateEmail(email)) {
+      const found = await query(
+        'SELECT id,full_name,email FROM users WHERE LOWER(email)=LOWER($1)',
+        [email]
+      );
+
       if (found.rows[0]) {
-        await query('INSERT INTO password_reset_tokens(id,user_id,token,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL \'1 hour\')',
-          [uuid(),found.rows[0].id,uuid()]);
+        const user = found.rows[0];
+        const token = await withTransaction(client =>
+          createEmailToken(client, 'password_reset_tokens', user.id, '1 hour')
+        );
+
+        try {
+          await sendAccountEmail(req, user, token, 'reset');
+        } catch (emailError) {
+          console.error('Password reset email failed:', emailError.message);
+        }
       }
     }
-    res.json({ message:'If an account exists, a reset link has been sent' });
-  } catch (error) { next(error); }
+
+    res.json({ message: 'If an account exists, a password reset link has been sent.' });
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.post('/reset-password', async (req,res,next) => {
+router.post('/reset-password', async (req, res, next) => {
   try {
-    const {token,password}=req.body || {};
-    if (!token || !password || password.length<8) return res.status(400).json({ error:{code:'VALIDATION_ERROR',message:'Valid token and password (min 8) required'} });
-    await withTransaction(async client=>{
-      const row=await client.query('SELECT * FROM password_reset_tokens WHERE token=$1 AND used_at IS NULL AND expires_at>NOW()',[token]);
+    const { token, password } = req.body || {};
+
+    if (!token || !password || password.length < 8) {
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'Valid token and password (minimum 8 characters) required' }
+      });
+    }
+
+    await withTransaction(async client => {
+      const row = await client.query(
+        `SELECT * FROM password_reset_tokens
+         WHERE token=$1 AND used_at IS NULL AND expires_at>NOW()
+         FOR UPDATE`,
+        [hashToken(token)]
+      );
+
       if (!row.rows[0]) {
-        const error=new Error('Invalid or expired reset token'); error.status=400; error.code='VALIDATION_ERROR'; throw error;
+        const error = new Error('Invalid or expired reset token');
+        error.status = 400;
+        error.code = 'VALIDATION_ERROR';
+        throw error;
       }
-      const hash=await bcrypt.hash(password,12);
-      await client.query('UPDATE users SET password_hash=$1,token_version=token_version+1,updated_at=NOW() WHERE id=$2',[hash,row.rows[0].user_id]);
-      await client.query('UPDATE password_reset_tokens SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL',[row.rows[0].user_id]);
+
+      const passwordHash = await bcrypt.hash(password, 12);
+      const userId = row.rows[0].user_id;
+
+      await client.query(
+        'UPDATE users SET password_hash=$1,token_version=token_version+1,updated_at=NOW() WHERE id=$2',
+        [passwordHash, userId]
+      );
+      await client.query(
+        'UPDATE password_reset_tokens SET used_at=NOW() WHERE user_id=$1 AND used_at IS NULL',
+        [userId]
+      );
     });
-    res.json({ message:'Password updated successfully' });
-  } catch(error){ if(error.status)return res.status(error.status).json({error:{code:error.code,message:error.message}}); next(error); }
-});
 
-router.post('/verify-email', async (req,res,next) => {
-  try {
-    const token=req.body?.token;
-    if(!token)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Token required'}});
-    await withTransaction(async client=>{
-      const row=await client.query('SELECT * FROM email_verification_tokens WHERE token=$1 AND used_at IS NULL AND expires_at>NOW()',[token]);
-      if(!row.rows[0]){const error=new Error('Invalid or expired token');error.status=400;error.code='VALIDATION_ERROR';throw error;}
-      await client.query('UPDATE users SET email_verified=true,updated_at=NOW() WHERE id=$1',[row.rows[0].user_id]);
-      await client.query('UPDATE email_verification_tokens SET used_at=NOW() WHERE id=$1',[row.rows[0].id]);
-    });
-    res.json({message:'Email verified'});
-  }catch(error){if(error.status)return res.status(error.status).json({error:{code:error.code,message:error.message}});next(error);}
-});
-
-router.get('/google/config', (_req,res)=>{
-  const clientId=String(process.env.GOOGLE_CLIENT_ID||'').trim();
-  res.json({enabled:!!clientId,clientId:clientId||null});
-});
-
-router.post('/google/login', async (req,res,next)=>{
-  try{
-    const credential=req.body?.credential;
-    const clientId=String(process.env.GOOGLE_CLIENT_ID||'').trim();
-    if(!clientId)return res.status(503).json({error:{code:'GOOGLE_NOT_CONFIGURED',message:'Google sign-in is not configured'}});
-    if(!credential)return res.status(400).json({error:{code:'GOOGLE_CREDENTIAL_REQUIRED',message:'A Google credential is required'}});
-    const ticket=await new OAuth2Client(clientId).verifyIdToken({idToken:credential,audience:clientId});
-    const payload=ticket.getPayload();
-    if(!payload?.sub||!payload.email||payload.email_verified!==true)return res.status(401).json({error:{code:'GOOGLE_EMAIL_UNVERIFIED',message:'Google must verify the email address'}});
-    const found=await query('SELECT * FROM users WHERE google_sub=$1',[payload.sub]);
-    let user=found.rows[0];
-    if(!user){
-      const email=payload.email.toLowerCase();
-      const existing=await query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)',[email]);
-      if(existing.rows[0])return res.status(409).json({error:{code:'GOOGLE_ACCOUNT_LINK_REQUIRED',message:'An account already uses this email'}});
-      return res.status(404).json({error:{code:'GOOGLE_REGISTRATION_REQUIRED',message:'Create an account before linking Google'}});
+    res.json({ message: 'Password updated successfully' });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        error: { code: error.code, message: error.message }
+      });
     }
-    if(user.suspended)return res.status(403).json({error:{code:'FORBIDDEN',message:'Account suspended'}});
-    res.json({user:publicUser(user),accessToken:signToken(user)});
-  }catch(error){if(error.message?.includes('Wrong recipient')||error.message?.includes('Invalid'))return res.status(401).json({error:{code:'INVALID_GOOGLE_CREDENTIAL',message:'Google could not verify this credential'}});next(error);}
+    next(error);
+  }
 });
 
-module.exports=router;
+router.post('/verify-email', async (req, res, next) => {
+  try {
+    const token = req.body?.token;
+
+    if (!token) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Token required' } });
+    }
+
+    await withTransaction(async client => {
+      const row = await client.query(
+        `SELECT * FROM email_verification_tokens
+         WHERE token=$1 AND used_at IS NULL AND expires_at>NOW()
+         FOR UPDATE`,
+        [hashToken(token)]
+      );
+
+      if (!row.rows[0]) {
+        const error = new Error('Invalid or expired verification token');
+        error.status = 400;
+        error.code = 'VALIDATION_ERROR';
+        throw error;
+      }
+
+      await client.query(
+        'UPDATE users SET email_verified=true,updated_at=NOW() WHERE id=$1',
+        [row.rows[0].user_id]
+      );
+      await client.query(
+        'UPDATE email_verification_tokens SET used_at=NOW() WHERE id=$1',
+        [row.rows[0].id]
+      );
+    });
+
+    res.json({ message: 'Email verified successfully' });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        error: { code: error.code, message: error.message }
+      });
+    }
+    next(error);
+  }
+});
+
+router.get('/google/config', (_req, res) => {
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  res.json({ enabled: !!clientId, clientId: clientId || null });
+});
+
+router.post('/google/login', async (req, res, next) => {
+  try {
+    const credential = req.body?.credential;
+    const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+
+    if (!clientId) {
+      return res.status(503).json({ error: { code: 'GOOGLE_NOT_CONFIGURED', message: 'Google sign-in is not configured' } });
+    }
+    if (!credential) {
+      return res.status(400).json({ error: { code: 'GOOGLE_CREDENTIAL_REQUIRED', message: 'A Google credential is required' } });
+    }
+
+    const ticket = await new OAuth2Client(clientId).verifyIdToken({
+      idToken: credential,
+      audience: clientId
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({ error: { code: 'GOOGLE_EMAIL_UNVERIFIED', message: 'Google must verify the email address' } });
+    }
+
+    const found = await query('SELECT * FROM users WHERE google_sub=$1', [payload.sub]);
+    const user = found.rows[0];
+
+    if (!user) {
+      const existing = await query(
+        'SELECT id FROM users WHERE LOWER(email)=LOWER($1)',
+        [payload.email.toLowerCase()]
+      );
+      if (existing.rows[0]) {
+        return res.status(409).json({ error: { code: 'GOOGLE_ACCOUNT_LINK_REQUIRED', message: 'An account already uses this email' } });
+      }
+      return res.status(404).json({ error: { code: 'GOOGLE_REGISTRATION_REQUIRED', message: 'Create an account before linking Google' } });
+    }
+
+    if (user.suspended) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Account suspended' } });
+    }
+
+    res.json({ user: publicUser(user), accessToken: signToken(user) });
+  } catch (error) {
+    if (error.message?.includes('Wrong recipient') || error.message?.includes('Invalid')) {
+      return res.status(401).json({ error: { code: 'INVALID_GOOGLE_CREDENTIAL', message: 'Google could not verify this credential' } });
+    }
+    next(error);
+  }
+});
+
+module.exports = router;

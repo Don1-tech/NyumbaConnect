@@ -1,0 +1,118 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify Email - NyumbaConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="stylesheet" href="../css/public-layout.css" />
+  <link rel="stylesheet" href="../css/auth.css" />
+</head>
+<body class="public-auth-page">
+  <nc-public-navbar></nc-public-navbar>
+
+  <main class="auth-layout">
+    <section class="auth-card">
+      <h1>Email verification</h1>
+      <p id="verification-message" class="subtitle" role="status" aria-live="polite">
+        Checking your verification link...
+      </p>
+
+      <div id="verification-login" hidden>
+        <p>Your email address is verified. You can now sign in.</p>
+        <a href="login.html" class="btn btn-primary w-full">Log in</a>
+      </div>
+
+      <div id="verification-resend" hidden>
+        <p>If your link has expired, request a new verification email.</p>
+        <form id="resend-form">
+          <div class="form-group">
+            <label class="form-label" for="verification-email">Email address</label>
+            <input
+              type="email"
+              id="verification-email"
+              class="form-input"
+              required
+              autocomplete="email"
+              placeholder="you@example.com"
+            />
+          </div>
+          <p id="resend-result" role="status" aria-live="polite"></p>
+          <button type="submit" id="resend-submit" class="btn btn-primary w-full">
+            Resend verification email
+          </button>
+        </form>
+      </div>
+
+      <p class="text-center mt-6 text-sm">
+        <a href="../index.html">Return to home</a>
+      </p>
+    </section>
+  </main>
+
+  <nc-public-footer></nc-public-footer>
+
+  <script src="../js/public-layout.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    const verificationMessage = document.getElementById('verification-message');
+    const verificationLogin = document.getElementById('verification-login');
+    const verificationResend = document.getElementById('verification-resend');
+    const verificationToken = new URLSearchParams(location.search).get('token');
+
+    async function verifyEmail() {
+      if (!verificationToken) {
+        verificationMessage.textContent =
+          'The verification link is missing. You can request a new one below.';
+        verificationResend.hidden = false;
+        return;
+      }
+
+      try {
+        const response = await API.post('/auth/verify-email', {
+          token: verificationToken
+        });
+
+        verificationMessage.textContent =
+          response.message || 'Your email has been verified successfully.';
+        verificationLogin.hidden = false;
+
+      } catch (error) {
+        verificationMessage.textContent =
+          error.message || 'This verification link is invalid or has expired.';
+        verificationResend.hidden = false;
+      }
+    }
+
+    document.getElementById('resend-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const button = document.getElementById('resend-submit');
+      const result = document.getElementById('resend-result');
+      button.disabled = true;
+      button.textContent = 'Sending...';
+      result.textContent = '';
+
+      try {
+        const email = document.getElementById('verification-email').value.trim();
+        const response = await API.post('/auth/resend-verification', { email });
+        result.textContent = response.message ||
+          'If the account needs verification, a new email has been requested.';
+      } catch (error) {
+        result.textContent = error.message || 'Unable to request another email.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Resend verification email';
+      }
+    });
+
+    verifyEmail();
+  </script>
+</body>
+</html>
