@@ -30,8 +30,14 @@ module.exports = defineConfig({
   }],
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:3000',
-      '/uploads': 'http://127.0.0.1:3000'
+      '/api': {
+        target: 'https://nyumbaconnect-tkd1.onrender.com',
+        changeOrigin: true
+      },
+      '/uploads': {
+        target: 'https://nyumbaconnect-tkd1.onrender.com',
+        changeOrigin: true
+      }
     }
   },
   build: {

@@ -67,7 +67,13 @@
     const form = document.getElementById('login-form');
     const button = document.getElementById('submit-btn');
     const errorMessage = document.getElementById('login-error');
-    const redirectTarget = new URLSearchParams(location.search).get('redirect');
+    const loginParams = new URLSearchParams(location.search);
+    const redirectTarget = loginParams.get('redirect');
+    const registeredEmail = loginParams.get('email');
+
+    if (registeredEmail && form.elements.email) {
+      form.elements.email.value = registeredEmail;
+    }
 
     function destinationFor(user) {
       if (redirectTarget) {

@@ -139,8 +139,11 @@
           Resend verification email
         </button>
         <p id="resend-verification-message" role="status" aria-live="polite"></p>
-        <p class="text-center mt-6 text-sm">
-          Already verified? <a href="login.html">Log in</a>
+        <a id="proceed-to-login" href="login.html" class="btn btn-primary w-full btn-lg">
+          Proceed to Login
+        </a>
+        <p class="text-center mt-4 text-sm text-muted">
+          Verify your email first, then sign in using your registered email and password.
         </p>
       </section>
 
@@ -285,6 +288,8 @@
       const fd = new FormData(e.target);
 
       try {
+        Utils.showLoader();
+
         const result = await Auth.register({
           fullName: fd.get('fullName'),
           email: fd.get('email'),
@@ -309,6 +314,8 @@
         if (result.verificationRequired) {
           pendingVerificationEmail = user.email;
           registrationEmail.textContent = user.email;
+          document.getElementById('proceed-to-login').href =
+            'login.html?email=' + encodeURIComponent(user.email);
 
           registrationResultMessage.textContent =
             result.emailDelivery?.delivered
@@ -317,6 +324,15 @@
 
           form.hidden = true;
           registrationResult.hidden = false;
+
+          Utils.toast(
+            'Account created successfully. ' +
+            (result.emailDelivery?.delivered
+              ? 'Please check your email to verify your account.'
+              : 'Email delivery could not be confirmed. Please use the resend option.'),
+            'success',
+            6000
+          );
 
           const divider = document.querySelector('.auth-divider');
           if (divider) divider.hidden = true;
@@ -347,6 +363,8 @@
         registerError.hidden = false;
         submitButton.disabled = false;
         submitButton.textContent = 'Create account';
+      } finally {
+        Utils.hideLoader();
       }
     });
   </script>
