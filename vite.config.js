@@ -1,4 +1,5 @@
 const { defineConfig } = require('vite');
+const path = require('path');
 
 module.exports = defineConfig({
   plugins: [{
@@ -42,6 +43,23 @@ module.exports = defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        about: path.resolve(__dirname, 'about.html'),
+        browse: path.resolve(__dirname, 'browse.html'),
+        contact: path.resolve(__dirname, 'contact.html'),
+        help: path.resolve(__dirname, 'help.html'),
+        privacy: path.resolve(__dirname, 'privacy.html'),
+        propertyDetails: path.resolve(__dirname, 'property-details.html'),
+        terms: path.resolve(__dirname, 'terms.html'),
+        login: path.resolve(__dirname, 'auth/login.html'),
+        register: path.resolve(__dirname, 'auth/register.html'),
+        forgotPassword: path.resolve(__dirname, 'auth/forgot-password.html'),
+        resetPassword: path.resolve(__dirname, 'auth/reset-password.html'),
+        verifyEmail: path.resolve(__dirname, 'auth/verify-email.html')
+      }
+    }
   }
 });

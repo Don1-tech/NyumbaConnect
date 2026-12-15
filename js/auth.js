@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Authentication - JWT via backend API
  */
 const Auth = {
@@ -77,34 +77,15 @@ const Auth = {
   async register(data) {
     const response = await API.post('/auth/register', data);
 
-    // Password registration must wait for email verification.
-    if (response.verificationRequired) {
-      API.setToken(null);
-      this.setCachedUser(null);
-      this._subscription = null;
-
-      return {
-        verificationRequired: true,
-        user: response.user,
-        emailDelivery: response.emailDelivery || {
-          configured: false,
-          delivered: false
-        }
-      };
+    if (!response.user) {
+      throw new Error('Account creation did not return a user profile.');
     }
 
-    // Google registration remains automatically authenticated.
     if (!response.accessToken) {
-      throw new Error('Registration response did not contain an access token.');
+      throw new Error('Account creation did not return a valid response.');
     }
 
-    API.setToken(response.accessToken);
-    this.setCachedUser(response.user);
-
-    try {
-      await this.refreshMe();
-    } catch (_) {}
-
+    // Registration ends at the login page; do not create an authenticated session.
     return {
       verificationRequired: false,
       user: response.user

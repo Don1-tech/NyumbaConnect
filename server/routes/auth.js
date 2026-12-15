@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
@@ -227,39 +227,13 @@ router.post('/register', async (req, res, next) => {
         ]
       );
 
-      let verificationToken = null;
-      if (!googleProfile) {
-        verificationToken = await createEmailToken(
-          client,
-          'email_verification_tokens',
-          id,
-          '24 hours'
-        );
-      }
-
-      return { user: result.rows[0], verificationToken };
+      return { user: result.rows[0] };
     });
-
-    if (googleProfile) {
-      return res.status(201).json({
-        user: publicUser(registration.user),
-        accessToken: signToken(registration.user),
-        verificationRequired: false
-      });
-    }
-
-    let emailDelivery = { configured: false, delivered: false };
-    try {
-      emailDelivery = await sendAccountEmail(req, registration.user, registration.verificationToken, 'verify');
-    } catch (emailError) {
-      console.error('Registration verification email failed:', emailError.message);
-      emailDelivery = { configured: true, delivered: false };
-    }
 
     return res.status(201).json({
       user: publicUser(registration.user),
-      verificationRequired: true,
-      emailDelivery
+      accessToken: signToken(registration.user),
+      verificationRequired: false
     });
   } catch (error) {
     if (error.status) {
@@ -314,9 +288,7 @@ router.post('/login', async (req, res, next) => {
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' } });
     }
-    if (!user.email_verified) {
-      return res.status(403).json({ error: { code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Verify your email address before signing in' } });
-    }
+
     if (user.suspended) {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Account suspended' } });
     }
