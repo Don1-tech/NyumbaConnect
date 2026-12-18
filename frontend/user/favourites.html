@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Favourites — PropertyConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/marketplace.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo">
+        <svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg>
+        PropertyConnect
+      </a>
+      <div class="header-actions">
+        <a href="dashboard.html" class="btn btn-ghost btn-sm">Dashboard</a>
+        <a href="../browse.html" class="btn btn-primary btn-sm">Browse</a>
+      </div>
+    </div>
+  </header>
+  <div class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-12)">
+    <h1 class="mb-2">Saved properties</h1>
+    <p class="text-muted mb-6">Properties you've saved for later</p>
+    <div class="property-grid" id="grid"></div>
+    <div id="empty" class="empty-state hidden">
+      <h3>No favourites yet</h3>
+      <p>Tap the heart icon on any property to save it here.</p>
+      <a href="../browse.html" class="btn btn-primary mt-4">Browse properties</a>
+    </div>
+  </div>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/properties.js"></script>
+  <script src="../js/favourites.js"></script>
+  <script>
+    (async function() {
+      if (!Auth.requireAuth('seeker', 'admin')) return;
+      await Auth.init();
+      try {
+        const favs = await Favourites.list();
+        if (!favs.length) document.getElementById('empty').classList.remove('hidden');
+        else document.getElementById('grid').innerHTML = favs.map(p => Utils.renderPropertyCard(p, { isFavourite: true })).join('');
+      } catch (e) {
+        Utils.toast(e.message, 'error');
+      }
+    })();
+  </script>
+</body>
+</html>

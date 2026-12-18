@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — PropertyConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body class="admin-dashboard">
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo"><svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg> PropertyConnect Admin</a>
+      <div class="header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">Log out</button>
+      </div>
+    </div>
+  </header>
+  <div class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-12)">
+    <h1 class="mb-2">Platform overview</h1>
+    <p class="text-muted mb-6">Manage users, property listings and subscription plans</p>
+    <nav class="admin-nav" aria-label="Administration navigation">
+      <a class="active" aria-current="location" href="#overview">Overview</a>
+      <a href="#users">User management</a>
+      <a href="#listings">Property management</a>
+      <a href="#subscriptions">Subscription plans</a>
+    </nav>
+    <div class="admin-stat-row" id="overview"></div>
+
+    <div class="card mt-6" id="users">
+      <div class="card-header"><h3>User management</h3></div>
+      <div class="card-body" id="users-list"></div>
+    </div>
+
+    <div class="card mt-6" id="listings">
+      <div class="card-header">
+        <h3>Published listings</h3>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Title</th><th>Landlord</th><th>Price</th><th>Status</th><th>Views</th></tr></thead>
+            <tbody id="listings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-6" id="subscriptions">
+      <div class="card-header"><h3>Subscription plans</h3></div>
+      <div class="card-body" id="subscription-plans" aria-live="polite">
+        <p class="text-muted">Plan details are loading.</p>
+      </div>
+    </div>
+
+    <div class="card mt-6" id="pricing-settings">
+      <div class="card-header"><h3>Listing price limits</h3></div>
+      <form class="card-body" id="pricing-settings-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="rent-price-limit">Maximum monthly rent (KES)</label>
+            <input id="rent-price-limit" name="rentPriceLimitKes" type="number" min="1" step="1" class="form-input" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sale-price-limit">Maximum sale price (KES)</label>
+            <input id="sale-price-limit" name="salePriceLimitKes" type="number" min="1" step="1" class="form-input" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="grace-period">Subscription grace period (days)</label>
+          <input id="grace-period" name="gracePeriodDays" type="number" min="0" step="1" class="form-input" required />
+        </div>
+        <button class="btn btn-primary" type="submit">Save limits</button>
+        <p id="pricing-settings-message" class="form-hint" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/properties.js"></script>
+  
+  <script>
+    (async function() {
+      if (!Auth.requireAuth('admin')) return;
+      await Auth.init();
+      const adminLinks = document.querySelectorAll('.admin-nav a');
+      adminLinks.forEach(link => link.addEventListener('click', () => {
+        adminLinks.forEach(item => {
+          item.classList.remove('active');
+          item.removeAttribute('aria-current');
+        });
+        link.classList.add('active');
+        link.setAttribute('aria-current', 'location');
+      }));
+
+      try {
+        const plans = await API.get('/subscriptions/plans');
+        if (!Array.isArray(plans.data)) throw new Error('Subscription plans response was invalid.');
+        document.getElementById('subscription-plans').innerHTML = plans.data.map(plan => `
+          <form class="subscription-plan-form card mb-4" data-category="${Utils.escapeHtml(plan.category)}">
+            <div class="card-body">
+              <strong>${Utils.escapeHtml(plan.name)}</strong>
+              <div class="form-row mt-3">
+                <div class="form-group">
+                  <label class="form-label">Monthly price (KES)</label>
+                  <input name="amountKes" type="number" min="0" step="1" class="form-input" value="${plan.priceKes}" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Billing period (days)</label>
+                  <input name="billingPeriodDays" type="number" min="1" step="1" class="form-input" value="${plan.durationDays}" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Listing limit (blank = unlimited)</label>
+                  <input name="listingLimit" type="number" min="1" step="1" class="form-input" value="${plan.listingLimit || ''}" />
+                </div>
+              </div>
+              <label class="form-check mb-3"><input type="checkbox" name="active" ${plan.active ? 'checked' : ''} /> Plan available for new subscriptions</label>
+              <button class="btn btn-secondary btn-sm" type="submit">Save ${Utils.escapeHtml(plan.category)} plan</button>
+              <p class="form-hint" aria-live="polite"></p>
+            </div>
+          </form>`).join('');
+        document.querySelectorAll('.subscription-plan-form').forEach(form => {
+          form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const values = new FormData(form);
+            const message = form.querySelector('.form-hint');
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            try {
+              await API.patch(`/subscriptions/plans/${encodeURIComponent(form.dataset.category)}`, {
+                amountKes: Number(values.get('amountKes')),
+                billingPeriodDays: Number(values.get('billingPeriodDays')),
+                listingLimit: values.get('listingLimit') ? Number(values.get('listingLimit')) : null,
+                active: values.get('active') === 'on'
+              });
+              message.textContent = 'Plan settings saved.';
+            } catch (error) {
+              message.textContent = error.message || 'Plan settings could not be saved.';
+            } finally {
+              button.disabled = false;
+            }
+          });
+        });
+      } catch (error) {
+        console.error(error);
+        document.getElementById('subscription-plans').textContent = 'Could not load subscription plans.';
+      }
+
+      const pricingForm = document.getElementById('pricing-settings-form');
+      try {
+        const settings = await API.get('/settings/public');
+        pricingForm.rentPriceLimitKes.value = settings.rentPriceLimitKes;
+        pricingForm.salePriceLimitKes.value = settings.salePriceLimitKes;
+        pricingForm.gracePeriodDays.value = settings.gracePeriodDays;
+      } catch (error) {
+        console.error(error);
+        document.getElementById('pricing-settings-message').textContent = 'Could not load pricing limits.';
+      }
+      pricingForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const values = new FormData(pricingForm);
+        const button = pricingForm.querySelector('button[type="submit"]');
+        const message = document.getElementById('pricing-settings-message');
+        button.disabled = true;
+        try {
+          await API.patch('/settings/pricing', {
+            rentPriceLimitKes: Number(values.get('rentPriceLimitKes')),
+            salePriceLimitKes: Number(values.get('salePriceLimitKes')),
+            gracePeriodDays: Number(values.get('gracePeriodDays'))
+          });
+          message.textContent = 'Listing limits and grace period saved.';
+        } catch (error) {
+          message.textContent = error.message || 'Pricing settings could not be saved.';
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      try {
+        const dash = await API.get('/dashboard/admin');
+        const s = dash.stats || {};
+        document.getElementById('overview').innerHTML = `
+          <div class="stat-card"><div class="stat-card-label">Total users</div><div class="stat-card-value">${s.totalUsers||0}</div></div>
+          <div class="stat-card"><div class="stat-card-label">Landlords</div><div class="stat-card-value">${s.landlords||0}</div></div>
+          <div class="stat-card"><div class="stat-card-label">Seekers</div><div class="stat-card-value">${s.seekers||0}</div></div>
+          <div class="stat-card"><div class="stat-card-label">Active subs</div><div class="stat-card-value">${s.activeSubscriptions||0}</div></div>
+          <div class="stat-card"><div class="stat-card-label">Listings</div><div class="stat-card-value">${s.properties||0}</div></div>
+          <div class="stat-card"><div class="stat-card-label">Revenue</div><div class="stat-card-value">${Utils.formatCurrency(s.revenueKes||0)}</div></div>
+        `;
+      } catch (error) {
+        console.error(error);
+        document.getElementById('overview').innerHTML = '<p class="text-muted" role="alert">Could not load platform statistics.</p>';
+      }
+
+      try {
+        const users = await API.get('/users');
+        document.getElementById('users-list').innerHTML = (users.data||[]).map(u => `
+          <div class="activity-item"><div class="activity-content">
+            <p><strong>${u.fullName}</strong> · ${u.role} ${u.verified?'✓':''}</p>
+            <div class="activity-time">${u.email}</div>
+          </div></div>`).join('');
+      } catch (error) {
+        console.error(error);
+        document.getElementById('users-list').textContent = 'Could not load users.';
+      }
+
+      try {
+        const props = await Properties.search({ limit: 50, sort: 'newest' });
+        document.getElementById('listings-tbody').innerHTML = (props.data||[]).map(p => `
+          <tr>
+            <td><a href="../property-details.html?id=${p.id}">${p.title}</a></td>
+            <td>${p.landlordName||'—'}</td>
+            <td>${Utils.formatCurrency(p.price)}</td>
+            <td><span class="status-pill ${p.status}">${p.status}</span></td>
+            <td>${p.views||0}</td>
+          </tr>`).join('');
+      } catch (error) {
+        console.error(error);
+        document.getElementById('listings-tbody').innerHTML = '<tr><td colspan="5">Could not load published listings.</td></tr>';
+      }
+    })();
+  </script>
+
+</body>
+</html>

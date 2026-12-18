@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Property Details — PropertyConnect</title>
+  <meta name="description" content="View available property details, photos, pricing and location information on PropertyConnect." />
+  <meta property="og:title" content="Property details — PropertyConnect" />
+  <meta property="og:description" content="Review a property listing and contact its advertiser through PropertyConnect." />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/marketplace.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/public-layout.css" />
+</head>
+<body class="public-page">
+  <nc-public-navbar></nc-public-navbar>
+
+  <main class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-12)" id="property-main">
+    <div class="empty-state" id="property-loading" role="status" aria-label="Loading property details">
+      <div class="loader" aria-hidden="true">
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+      </div>
+      <span class="sr-only">Loading property details</span>
+    </div>
+    <div class="empty-state hidden" id="not-found">
+      <h3>Property not found</h3>
+      <p>This listing may have been removed or the link is invalid.</p>
+      <a href="browse.html" class="btn btn-primary mt-4">Browse properties</a>
+    </div>
+    <div class="empty-state hidden" id="property-error" role="alert">
+      <h3>We couldn’t load this property</h3>
+      <p>Check your connection and try again.</p>
+      <button class="btn btn-primary mt-4" onclick="location.reload()">Try again</button>
+    </div>
+  </main>
+
+  <nc-public-footer></nc-public-footer>
+  <script src="js/public-layout.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utilities.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/properties.js"></script>
+  <script src="js/favourites.js"></script>
+  
+  <script>
+    (async function() {
+      await Auth.init();
+      const user = Auth.getCurrentUser();
+      if (!user) {
+        const redirect = encodeURIComponent(location.pathname + location.search);
+        location.replace(`/auth/login.html?redirect=${redirect}`);
+        return;
+      }
+      const id = new URLSearchParams(location.search).get('id');
+      const loading = document.getElementById('property-loading');
+      const notFound = document.getElementById('not-found');
+      const propertyError = document.getElementById('property-error');
+      if (!user.emailVerified && user.role !== 'admin') {
+        loading.remove();
+        propertyError.textContent = 'Verify your email address before viewing full property details.';
+        propertyError.classList.remove('hidden');
+        return;
+      }
+      if (!id) {
+        loading.remove();
+        notFound.classList.remove('hidden');
+        return;
+      }
+      let prop;
+      try {
+        prop = await Properties.getById(id);
+      } catch (error) {
+        console.error(error);
+        loading.remove();
+        propertyError.classList.remove('hidden');
+        return;
+      }
+      if (!prop) {
+        loading.remove();
+        notFound.classList.remove('hidden');
+        return;
+      }
+
+      loading.remove();
+      notFound.remove();
+      document.title = prop.title + ' — PropertyConnect';
+      const metaDescription = document.querySelector('meta[name="description"]');
+      metaDescription.content = `${prop.title} in ${[prop.estate, prop.town, prop.county].filter(Boolean).join(', ')}. View property details, photos and price on PropertyConnect.`.slice(0, 160);
+      document.querySelector('meta[property="og:title"]').content = document.title;
+      document.querySelector('meta[property="og:description"]').content = metaDescription.content;
+
+      const purpose = prop.purpose === 'sale' ? 'For Sale' : 'For Rent';
+      const priceStr = prop.purpose === 'sale'
+        ? Utils.formatCurrency(prop.price)
+        : Utils.formatCurrency(prop.price) + ' <span style="font-size:16px;font-weight:500;color:var(--gray-500)">/ month</span>';
+
+      const amenitiesHtml = (prop.amenities || []).map(a =>
+        `<div class="amenity-item">${Utils.icons.check} ${Utils.getAmenityLabel(a)}</div>`
+      ).join('');
+
+      const imgs = prop.images && prop.images.length ? prop.images : [prop.coverImage || 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800'];
+      const main = document.getElementById('property-main');
+      main.innerHTML = `
+        <div style="margin-bottom:16px">
+          <a href="browse.html" class="text-sm" style="display:inline-flex;align-items:center;gap:6px">${Utils.icons.arrowLeft} Back to browse</a>
+        </div>
+        <div class="property-gallery">
+          <div class="property-gallery-main">
+            <img src="${imgs[0]}" alt="${prop.title}" id="main-image" />
+          </div>
+          ${imgs.slice(1, 3).map(img => `
+            <div class="property-gallery-thumb" onclick="document.getElementById('main-image').src='${img}'">
+              <img src="${img}" alt="" />
+            </div>
+          `).join('')}
+        </div>
+        <div class="property-details-grid">
+          <div>
+            <div class="flex gap-2 mb-3 flex-wrap">
+              <span class="badge badge-primary">${purpose}</span>
+              <span class="badge badge-gray">${Utils.getPropertyTypeLabel(prop.type)}</span>
+              ${prop.verified ? '<span class="badge badge-success">Verified</span>' : ''}
+              ${prop.furnished ? '<span class="badge badge-gray">Furnished</span>' : ''}
+            </div>
+            <h1 style="font-size:var(--text-2xl);margin-bottom:8px">${prop.title}</h1>
+            <p class="text-muted" style="display:flex;align-items:center;gap:6px;margin-bottom:16px">
+              ${Utils.icons.mapPin} ${[prop.street, prop.estate, prop.town, prop.county].filter(Boolean).join(', ')}
+            </p>
+            <div class="property-card-meta" style="border:none;padding:0;margin-bottom:24px;font-size:var(--text-sm)">
+              ${prop.bedrooms != null ? `<span>${Utils.icons.bed} ${prop.bedrooms === 0 ? 'Studio' : prop.bedrooms + ' Bed'}</span>` : ''}
+              ${prop.bathrooms != null ? `<span>${Utils.icons.bath} ${prop.bathrooms} Bath</span>` : ''}
+              ${prop.size ? `<span>${Utils.formatNumber(prop.size)} ${prop.sizeUnit || 'sqft'}</span>` : ''}
+              <span>${Utils.icons.eye} ${prop.views || 0} views</span>
+              <span>Listed ${Utils.formatDate(prop.createdAt)}</span>
+            </div>
+            <div class="card mb-6"><div class="card-body">
+              <h3 class="mb-3">Description</h3>
+              <p style="white-space:pre-line;line-height:1.7">${prop.description || 'No description provided.'}</p>
+            </div></div>
+            ${amenitiesHtml ? `<div class="card mb-6"><div class="card-body"><h3 class="mb-4">Amenities</h3><div class="amenities-grid">${amenitiesHtml}</div></div></div>` : ''}
+            <div class="card"><div class="card-body">
+              <h3 class="mb-3">Similar properties</h3>
+              <div class="property-grid" id="similar-grid"></div>
+            </div></div>
+          </div>
+          <div>
+            <div class="property-info-card">
+              <div class="price" style="font-size:var(--text-2xl);margin-bottom:4px">${priceStr}</div>
+              ${prop.deposit ? `<p class="text-sm text-muted mb-4">Deposit: ${Utils.formatCurrency(prop.deposit)}</p>` : '<div class="mb-4"></div>'}
+              <div class="flex gap-2 mb-4">
+                <button class="btn btn-primary w-full" id="enquire-btn">Contact landlord</button>
+                <button class="fav-btn" data-fav="${prop.id}" style="flex-shrink:0;width:44px;height:44px;border-radius:var(--radius-md);border:1px solid var(--gray-200)">${Utils.icons.heart}</button>
+              </div>
+              <button class="btn btn-outline w-full mb-4" id="viewing-btn">Book a viewing</button>
+              ${prop.landlord?.phone ? `<a class="btn btn-secondary w-full mb-4" href="https://wa.me/${String(prop.landlord.phone).replace(/\\D/g,'')}" target="_blank" rel="noopener">WhatsApp landlord</a>` : ''}
+              <hr style="border:none;border-top:1px solid var(--gray-200);margin:16px 0" />
+              <div class="flex items-center gap-3 mb-3">
+                <div class="avatar">${(prop.landlordName || prop.landlord?.fullName || 'A')[0]}</div>
+                <div>
+                  <div class="font-semibold text-sm">${prop.landlordName || prop.landlord?.fullName || 'Advertiser'}</div>
+                  ${prop.agencyName || prop.landlord?.businessName ? `<div class="text-xs text-muted">${prop.agencyName || prop.landlord.businessName}</div>` : ''}
+                  ${prop.verified || prop.landlord?.verified ? `<div class="verified-badge">${Utils.icons.shield} Verified advertiser</div>` : ''}
+                </div>
+              </div>
+              <p class="text-xs text-muted">Never send money before viewing the property in person.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-overlay" id="enquiry-modal">
+          <div class="modal">
+            <div class="modal-header"><h3 id="modal-title">Send enquiry</h3>
+              <button class="btn btn-ghost btn-sm" onclick="closeModal()">&times;</button></div>
+            <div class="modal-body">
+              <form id="enquiry-form">
+                <input type="hidden" id="form-mode" value="enquiry" />
+                <div class="form-group"><label class="form-label">Your name</label>
+                  <input type="text" name="name" class="form-input" required value="${user ? user.fullName : ''}" /></div>
+                <div class="form-group"><label class="form-label">Phone</label>
+                  <input type="tel" name="phone" class="form-input" required value="${user ? (user.phone || '') : ''}" /></div>
+                <div class="form-group"><label class="form-label">Email</label>
+                  <input type="email" name="email" class="form-input" required value="${user ? user.email : ''}" /></div>
+                <div class="form-group" id="date-group" style="display:none">
+                  <label class="form-label">Preferred viewing date</label>
+                  <input type="date" name="viewDate" class="form-input" /></div>
+                <div class="form-group" id="time-group" style="display:none">
+                  <label class="form-label">Preferred time</label>
+                  <select name="viewTime" class="form-select">
+                    <option value="">Any time</option>
+                    <option>Morning (8–12)</option>
+                    <option>Afternoon (12–4)</option>
+                    <option>Evening (4–7)</option>
+                  </select></div>
+                <div class="form-group"><label class="form-label">Message</label>
+                  <textarea name="message" class="form-textarea" required placeholder="I'm interested in this property..."></textarea></div>
+              </form>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+              <button class="btn btn-primary" id="send-enquiry-btn">Submit</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const similarGrid = document.getElementById('similar-grid');
+      similarGrid.setAttribute('aria-busy', 'true');
+      similarGrid.innerHTML = Array.from({ length: 3 }, () => `
+        <div class="property-skeleton" aria-hidden="true">
+          <div class="skeleton skeleton-photo"></div>
+          <div class="skeleton skeleton-line short"></div>
+          <div class="skeleton skeleton-line long"></div>
+          <div class="skeleton skeleton-line medium"></div>
+        </div>`).join('');
+      try {
+        const sim = await Properties.search({ county: prop.county, purpose: prop.purpose, type: prop.type, limit: 3 });
+        if (!Array.isArray(sim.data)) throw new Error('Similar property listings response was invalid.');
+        const similar = (sim.data || []).filter(p => p.id !== prop.id).slice(0, 3);
+        similarGrid.removeAttribute('aria-busy');
+        similarGrid.innerHTML = similar.map(p =>
+          Utils.renderPropertyCard(p, { showFav: false })
+        ).join('') || '<p class="text-muted text-sm">No similar listings found.</p>';
+      } catch (error) {
+        console.error(error);
+        similarGrid.removeAttribute('aria-busy');
+        similarGrid.textContent = 'Could not load similar properties.';
+      }
+
+      function openModal(mode) {
+        if (!user) {
+          Utils.toast('Please log in first.', 'warning');
+          setTimeout(() => location.href = 'auth/login.html?redirect=' + encodeURIComponent(location.pathname + location.search), 800);
+          return;
+        }
+        document.getElementById('form-mode').value = mode;
+        document.getElementById('modal-title').textContent = mode === 'viewing' ? 'Book a viewing' : 'Contact landlord';
+        document.getElementById('date-group').style.display = mode === 'viewing' ? 'block' : 'none';
+        document.getElementById('time-group').style.display = mode === 'viewing' ? 'block' : 'none';
+        if (mode === 'viewing') {
+          const dateInput = document.querySelector('[name=viewDate]');
+          dateInput.required = true;
+          dateInput.min = new Date().toISOString().slice(0, 10);
+        } else {
+          document.querySelector('[name=viewDate]').required = false;
+        }
+        document.getElementById('enquiry-modal').classList.add('open');
+      }
+      window.closeModal = () => document.getElementById('enquiry-modal').classList.remove('open');
+
+      document.getElementById('enquire-btn').addEventListener('click', () => openModal('enquiry'));
+      document.getElementById('viewing-btn').addEventListener('click', () => openModal('viewing'));
+
+      document.getElementById('send-enquiry-btn').addEventListener('click', async () => {
+        const form = document.getElementById('enquiry-form');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        const fd = new FormData(form);
+        const mode = document.getElementById('form-mode').value;
+        const btn = document.getElementById('send-enquiry-btn');
+        btn.disabled = true;
+        try {
+          if (mode === 'viewing') {
+            await Viewings.create({
+              propertyId: prop.id,
+              preferredDate: fd.get('viewDate'),
+              preferredTime: fd.get('viewTime') || null,
+              message: fd.get('message'),
+              name: fd.get('name'),
+              phone: fd.get('phone'),
+              email: fd.get('email')
+            });
+            Utils.toast('Viewing request submitted! The landlord will respond soon.', 'success');
+          } else {
+            await Enquiries.create({
+              propertyId: prop.id,
+              name: fd.get('name'),
+              phone: fd.get('phone'),
+              email: fd.get('email'),
+              message: fd.get('message')
+            });
+            Utils.toast('Enquiry sent successfully!', 'success');
+          }
+          closeModal();
+        } catch (err) {
+          Utils.toast(err.message || 'Request failed', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+
+</body>
+</html>

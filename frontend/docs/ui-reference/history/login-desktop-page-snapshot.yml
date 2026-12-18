@@ -1,0 +1,37 @@
+- main [ref=e3]:
+  - complementary [ref=e4]:
+    - link "PropertyConnect home" [ref=e5] [cursor=pointer]:
+      - /url: /
+      - generic [ref=e9]: PropertyConnect
+    - generic [ref=e10]:
+      - generic [ref=e11]: YOUR PROPERTY JOURNEY, CONNECTED
+      - heading "Find your place. Connect with opportunity." [level=2] [ref=e12]: Find your place.Connect with opportunity.
+      - paragraph [ref=e13]: Discover properties, connect with trusted owners and agents, and manage your property journey through one seamless platform.
+    - paragraph [ref=e14]: Your next home. Your next investment. One trusted connection.
+  - generic [ref=e16]:
+    - heading "Welcome back" [level=1] [ref=e17]
+    - paragraph [ref=e18]: Sign in to continue to your PropertyConnect account.
+    - generic [ref=e19]:
+      - generic [ref=e20]:
+        - text: Email address
+        - textbox "Email address" [required] [ref=e21]
+      - generic [ref=e22]:
+        - text: Password
+        - generic [ref=e23]:
+          - textbox "Password" [required] [ref=e24]
+          - button "Show" [ref=e25] [cursor=pointer]
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - checkbox "Remember me" [checked] [ref=e28]
+          - text: Remember me
+        - link "Forgot password?" [ref=e29] [cursor=pointer]:
+          - /url: /auth/forgot-password
+      - button "Sign in" [ref=e30] [cursor=pointer]
+    - generic [ref=e31]: or
+    - generic [ref=e32]:
+      - button "Continue with Google" [disabled] [ref=e33]
+      - status [ref=e39]: Google sign-in is unavailable until a Google OAuth client ID is configured.
+    - paragraph [ref=e40]:
+      - text: Don't have an account?
+      - link "Create an account" [ref=e41] [cursor=pointer]:
+        - /url: /register

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create an account - PropertyConnect</title>
+  <meta name="description" content="Create a free PropertyConnect account as a renter, buyer, landlord or authorised property agent." />
+  <meta name="theme-color" content="#2f6b4f" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="stylesheet" href="../css/public-layout.css" />
+  <link rel="stylesheet" href="../css/auth.css" />
+  <link rel="stylesheet" href="../css/auth-feedback.css" />
+</head>
+<body class="public-auth-page">
+  <nc-public-navbar auth current-page="register"></nc-public-navbar>
+  <main class="auth-layout auth-layout--register">
+    <aside class="auth-brand-panel">
+      <div class="auth-brand-panel__copy">
+        <span class="auth-eyebrow">A BETTER WAY TO FIND YOUR PLACE</span>
+        <h2>Make your next move<br />with confidence.</h2>
+        <p>Join a trusted community to discover homes, connect with property professionals, and manage every step in one place.</p>
+      </div>
+      <div class="auth-brand-panel__visual" role="img" aria-label="A welcoming contemporary home in Kenya">
+        <div class="auth-brand-panel__visual-caption"><span>YOUR NEXT CHAPTER STARTS HERE</span><span class="auth-brand-panel__visual-dot"></span></div>
+      </div>
+      <p class="auth-brand-panel__trust">Your next home. Your next investment. One trusted connection.</p>
+    </aside>
+    <section class="auth-main auth-main--register">
+    <div class="auth-card auth-card--register">
+      <div id="register-content">
+        <h1>Create your account</h1>
+        <p class="subtitle">Join PropertyConnect and get started on your property journey.</p>
+
+      <div class="tabs auth-role-tabs" role="group" aria-label="Choose account type">
+        <button type="button" class="tab active" data-role="seeker" aria-pressed="true">I'm looking for a property</button>
+        <button type="button" class="tab" data-role="landlord" aria-pressed="false">I'm a landlord or advertiser</button>
+      </div>
+
+      <form id="register-form">
+        <input type="hidden" name="role" id="role-input" value="seeker" />
+        <div class="form-group">
+          <label class="form-label" for="register-full-name">Full name <span class="required">*</span></label>
+          <input type="text" id="register-full-name" name="fullName" class="form-input" required placeholder="Jane Wanjiku" autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="register-email">Email address <span class="required">*</span></label>
+          <input type="email" id="register-email" name="email" class="form-input" required placeholder="jane@example.com" autocomplete="email" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="register-phone">Phone number <span class="required">*</span></label>
+            <input type="tel" id="register-phone" name="phone" class="form-input" required placeholder="0712 345 678" autocomplete="tel" />
+            <p class="form-hint">Kenyan number, e.g. 07XX XXX XXX or +254...</p>
+          </div>
+          <div class="form-group" id="preferred-location-group">
+            <label class="form-label" for="preferred-location">Preferred property location <span class="required">*</span></label>
+            <input type="text" id="preferred-location" name="preferredLocation" class="form-input" required placeholder="Town, estate or neighbourhood" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="register-county">County <span class="required">*</span></label>
+            <select id="register-county" name="countyCode" class="form-select" required><option value="">Select county</option></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="register-sub-county">Sub-county <span class="required">*</span></label>
+            <select id="register-sub-county" name="subCountyId" class="form-select" required disabled><option value="">Select sub-county</option></select>
+          </div>
+        </div>
+        <div id="seeker-fields">
+          <div class="form-group form-group--full">
+            <label class="form-label" for="property-interest">Property interest <span class="required">*</span></label>
+            <select id="property-interest" name="propertyInterest" class="form-select" required>
+              <option value="rent">Renting</option>
+              <option value="buy">Buying</option>
+              <option value="both">Both</option>
+            </select>
+          </div>
+        </div>
+        <div id="landlord-fields" class="hidden">
+          <div class="form-group">
+            <label class="form-label" for="account-type">Account type <span class="required">*</span></label>
+            <select id="account-type" name="accountType" class="form-select">
+              <option value="individual">Individual landlord</option>
+              <option value="owner">Property owner</option>
+              <option value="agent">Property agent / Agency</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="business-name">Business / Agency name <span id="business-name-required" hidden>*</span></label>
+            <input type="text" id="business-name" name="businessName" class="form-input" placeholder="Optional for individuals" />
+          </div>
+          <div class="form-group form-group--full">
+            <label class="form-label" for="residential-address">Residential address <span class="required">*</span></label>
+            <input type="text" id="residential-address" name="residentialAddress" class="form-input" placeholder="Building, street and area" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="identity-type">Identity document <span class="required">*</span></label>
+              <select id="identity-type" name="identityType" class="form-select">
+                <option value="national_id">Kenyan national ID</option>
+                <option value="passport">Passport</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="identity-number">ID / passport number <span class="required">*</span></label>
+              <input type="text" id="identity-number" name="identityNumber" class="form-input" autocomplete="off" />
+            </div>
+          </div>
+          <p class="form-hint">Identity numbers are used only for duplicate-account prevention and are never shown in your profile.</p>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="register-password">Password <span class="required" data-password-required>*</span></label>
+            <div class="auth-password-field">
+              <input type="password" id="register-password" name="password" class="form-input" required placeholder="Create a password" autocomplete="new-password" />
+              <button type="button" class="auth-password-toggle" data-password-toggle="register-password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <div id="password-strength" class="auth-password-strength" hidden>
+              <div class="auth-password-strength__track" aria-hidden="true">
+                <span id="password-strength-fill" class="auth-password-strength__fill auth-password-strength__fill--red"></span>
+              </div>
+              <ul class="auth-password-strength__requirements" aria-label="Password requirements">
+                <li data-requirement="length"><span class="auth-password-strength__check" aria-hidden="true"></span><span class="auth-password-strength__label">At least 8 characters</span><span class="auth-sr-only"></span></li>
+                <li data-requirement="uppercase"><span class="auth-password-strength__check" aria-hidden="true"></span><span class="auth-password-strength__label">An uppercase letter</span><span class="auth-sr-only"></span></li>
+                <li data-requirement="lowercase"><span class="auth-password-strength__check" aria-hidden="true"></span><span class="auth-password-strength__label">A lowercase letter</span><span class="auth-sr-only"></span></li>
+                <li data-requirement="number"><span class="auth-password-strength__check" aria-hidden="true"></span><span class="auth-password-strength__label">A number</span><span class="auth-sr-only"></span></li>
+                <li data-requirement="special"><span class="auth-password-strength__check" aria-hidden="true"></span><span class="auth-password-strength__label">A special character</span><span class="auth-sr-only"></span></li>
+              </ul>
+              <p id="password-byte-limit" class="auth-password-strength__limit" role="alert" hidden>
+                Password cannot exceed 72 UTF-8 bytes.
+              </p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm-password">Confirm password <span class="required" data-confirm-required>*</span></label>
+            <div class="auth-password-field">
+              <input type="password" id="confirm-password" name="confirmPassword" class="form-input" required placeholder="Repeat password" autocomplete="new-password" />
+              <button type="button" class="auth-password-toggle" data-password-toggle="confirm-password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group auth-terms">
+          <label class="form-check">
+          <input type="checkbox" name="terms" required />
+            I agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms and Conditions</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+          </label>
+        </div>
+        <p class="auth-password-guidance" id="password-guidance">Use a unique password for your account.</p>
+        <p id="register-error" class="auth-message auth-message--error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary w-full btn-lg auth-submit" id="submit-btn">Create account</button>
+      </form>
+
+
+      <div class="auth-divider"><span>or register with</span></div>
+      <div id="google-auth" class="google-auth-slot"></div>
+      <p id="google-auth-message" class="auth-provider-note" role="status" aria-live="polite"></p>
+
+      <p class="text-center mt-6 text-sm text-muted">
+        Already have an account?         <a href="/login">Sign in</a>
+      </p>
+      </div>
+      <section id="registration-success" class="auth-success-panel" role="status" aria-live="polite" hidden>
+        <span class="auth-success-panel__mark" aria-hidden="true">✓</span>
+        <h2 id="registration-success-name"></h2>
+        <p class="auth-success-panel__lead">Your account was created successfully.</p>
+        <p id="registration-success-message"></p>
+        <a id="registration-success-link" href="/login">Continue</a>
+      </section>
+    </div>
+    </section>
+  </main>
+  <script src="../js/public-layout.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/google-auth.js"></script>
+  <script src="../shared/kenya-locations.js"></script>
+  <script src="../js/locations.js"></script>
+  <script src="../js/password-strength.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const initialRole = params.get('role') === 'landlord' ? 'landlord' : 'seeker';
+    const form = document.getElementById('register-form');
+    NyumbaLocations.bindCountySubCounty(form.countyCode, form.subCountyId);
+
+    let googleCredential = '';
+    const submitButton = document.getElementById('submit-btn');
+    const registerError = document.getElementById('register-error');
+    const passwordInput = form.elements.password;
+    const confirmInput = form.elements.confirmPassword;
+    const fullNameInput = form.elements.fullName;
+    const emailInput = form.elements.email;
+    const businessNameInput = form.elements.businessName;
+    const businessNameRequired = document.getElementById('business-name-required');
+    const passwordStrengthPanel = document.getElementById('password-strength');
+    const passwordStrengthFill = document.getElementById('password-strength-fill');
+    const passwordByteLimit = document.getElementById('password-byte-limit');
+    const registrationContent = document.getElementById('register-content');
+    const registrationSuccess = document.getElementById('registration-success');
+    const registrationSuccessName = document.getElementById('registration-success-name');
+    const registrationSuccessMessage = document.getElementById('registration-success-message');
+    const registrationSuccessLink = document.getElementById('registration-success-link');
+    let registrationSubmitting = false;
+
+    function updatePasswordStrength() {
+      const result = PasswordStrength.evaluate(passwordInput.value);
+      passwordStrengthFill.className =
+        `auth-password-strength__fill auth-password-strength__fill--${result.color}`;
+      passwordStrengthFill.style.width = `${result.score}%`;
+      passwordByteLimit.hidden = result.withinByteLimit;
+
+      passwordStrengthPanel.querySelectorAll('[data-requirement]').forEach(item => {
+        const requirement = result.requirements.find(value => value.id === item.dataset.requirement);
+        item.classList.toggle('is-met', requirement.met);
+        item.querySelector('.auth-password-strength__check').textContent = requirement.met ? '✓' : '';
+        item.querySelector('.auth-sr-only').textContent =
+          requirement.met ? 'Satisfied' : 'Not yet satisfied';
+        item.setAttribute('aria-live', 'polite');
+        item.setAttribute('aria-atomic', 'true');
+      });
+    }
+
+    passwordInput.addEventListener('focus', () => {
+      passwordStrengthPanel.hidden = false;
+      updatePasswordStrength();
+    });
+    passwordInput.addEventListener('input', updatePasswordStrength);
+    passwordInput.addEventListener('blur', () => {
+      passwordStrengthPanel.hidden = true;
+    });
+
+    function syncBusinessNameRequirement() {
+      const required = form.elements.role.value === 'landlord' && form.elements.accountType.value === 'agent';
+      businessNameInput.required = required;
+      businessNameRequired.hidden = !required;
+    }
+
+    document.querySelectorAll('[data-password-toggle]').forEach(toggle => {
+      toggle.addEventListener('click', () => {
+        const input = document.getElementById(toggle.dataset.passwordToggle);
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        toggle.textContent = visible ? 'Hide' : 'Show';
+        toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+        toggle.setAttribute('aria-pressed', String(visible));
+        input.focus();
+      });
+    });
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => {
+          t.classList.remove('active');
+          t.setAttribute('aria-pressed', 'false');
+        });
+        tab.classList.add('active');
+        tab.setAttribute('aria-pressed', 'true');
+        const role = tab.dataset.role;
+        document.getElementById('role-input').value = role;
+        document.getElementById('preferred-location-group').classList.toggle('hidden', role === 'landlord');
+        document.getElementById('landlord-fields').classList.toggle('hidden', role !== 'landlord');
+        document.getElementById('seeker-fields').classList.toggle('hidden', role === 'landlord');
+        form.querySelector('[name="preferredLocation"]').required = role !== 'landlord';
+        form.querySelector('[name="propertyInterest"]').required = role !== 'landlord';
+        form.querySelector('[name="residentialAddress"]').required = role === 'landlord';
+        form.querySelector('[name="identityNumber"]').required = role === 'landlord';
+        form.querySelector('[name="accountType"]').required = role === 'landlord';
+        form.querySelector('[name="identityType"]').required = role === 'landlord';
+        syncBusinessNameRequirement();
+      });
+    });
+    form.elements.accountType.addEventListener('change', syncBusinessNameRequirement);
+
+    if (initialRole === 'landlord') {
+      document.querySelector('[data-role="landlord"]').click();
+    }
+
+    GoogleAuth.mount(
+      document.getElementById('google-auth'),
+      document.getElementById('google-auth-message'),
+      credential => {
+        googleCredential = credential;
+        const profile = GoogleAuth.readProfile(credential);
+        if (profile) {
+          fullNameInput.value = profile.name || fullNameInput.value;
+          emailInput.value = profile.email || emailInput.value;
+          fullNameInput.readOnly = true;
+          emailInput.readOnly = true;
+        }
+        passwordInput.required = false;
+        confirmInput.required = false;
+        document.querySelector('[data-password-required]').hidden = true;
+        document.querySelector('[data-confirm-required]').hidden = true;
+        document.getElementById('password-guidance').textContent =
+          'Google verified your email. Complete the remaining account details to continue.';
+        registerError.hidden = true;
+        document.getElementById('register-phone').focus();
+      }
+    );
+
+    function showRegistrationSuccess(result) {
+      const user = result.user;
+      if (!user || !user.fullName || !user.email) {
+        throw new Error('The server did not return the registered account details. Please contact support before trying again.');
+      }
+
+      registrationSuccessName.textContent = user.fullName;
+      const email = encodeURIComponent(user.email);
+      let destination;
+      if (result.verificationRequired) {
+        if (result.emailSent) {
+          registrationSuccessMessage.textContent =
+            `A verification email was sent to ${user.email}. Verify your address to complete account setup.`;
+        } else {
+          registrationSuccessMessage.textContent =
+            'Email verification is required to complete account setup. We could not send the verification email; you can request another one on the next page.';
+        }
+        destination = `/auth/verify-email.html?email=${email}${result.emailSent ? '' : '&delivery=failed'}`;
+        registrationSuccessLink.textContent = 'Continue to email verification';
+      } else {
+        registrationSuccessMessage.textContent = 'You can now sign in to PropertyConnect.';
+        destination = `/login?email=${email}`;
+        registrationSuccessLink.textContent = 'Continue to sign in';
+      }
+
+      registrationSuccessLink.href = destination;
+      registrationContent.hidden = true;
+      registrationSuccess.hidden = false;
+      window.setTimeout(() => location.assign(destination), 2200);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (registrationSubmitting) return;
+      registerError.hidden = true;
+
+      if (!googleCredential && passwordInput.value !== confirmInput.value) {
+        registerError.textContent = 'Passwords do not match.';
+        registerError.hidden = false;
+        confirmInput.focus();
+        return;
+      }
+
+      if (!googleCredential && !PasswordStrength.isValid(passwordInput.value)) {
+        registerError.textContent = PasswordStrength.passwordPolicyMessage;
+        registerError.hidden = false;
+        passwordInput.focus();
+        return;
+      }
+
+      registrationSubmitting = true;
+      Auth.setButtonLoading(submitButton, true, 'Create account', 'Creating account');
+
+      const fd = new FormData(e.target);
+
+      try {
+        const result = await Auth.register({
+          fullName: fd.get('fullName'),
+          email: fd.get('email'),
+          phone: fd.get('phone'),
+          password: fd.get('password'),
+          confirmPassword: fd.get('confirmPassword'),
+          role: fd.get('role'),
+          accountType: fd.get('accountType'),
+          businessName: fd.get('businessName'),
+          countyCode: fd.get('countyCode'),
+          subCountyId: fd.get('subCountyId'),
+          preferredLocation: fd.get('preferredLocation'),
+          propertyInterest: fd.get('propertyInterest'),
+          termsAccepted: fd.get('terms') === 'on',
+          residentialAddress: fd.get('residentialAddress'),
+          identityType: fd.get('identityType'),
+          identityNumber: fd.get('identityNumber'),
+          googleCredential
+        });
+        showRegistrationSuccess(result);
+      } catch (err) {
+        registerError.textContent = err.message || 'Unable to create your account.';
+        registerError.hidden = false;
+        registrationSubmitting = false;
+        Auth.setButtonLoading(submitButton, false, 'Create account');
+      }
+    });
+  </script>
+</body>
+</html>

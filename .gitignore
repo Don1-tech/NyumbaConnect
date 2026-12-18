@@ -1,10 +1,17 @@
 node_modules/
 dist/
+.vite/
 uploads/
 data/*.db
 data/*.db-*
+backend/storage/uploads/
+backend/database/*.db
+backend/database/*.db-*
 .env
 .env.*
 !.env.example
 coverage/
 *.log
+/frontend/vite.config.js.*.bak
+
+/backend/docs/archive/NyumbaConnect-Migration-Review.zip

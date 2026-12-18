@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — PropertyConnect</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/forms.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="../index.html" class="logo"><svg class="logo-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="36" height="36" rx="10" fill="var(--primary)"/><path d="M18 8L8 16.5V28h7.5v-6.5h5V28H28V16.5L18 8z" fill="white"/></svg> PropertyConnect</a>
+      <div class="header-actions"><a href="dashboard.html" class="btn btn-ghost btn-sm">Dashboard</a></div>
+    </div>
+  </header>
+  <div class="container" style="max-width:560px;padding-top:var(--space-6);padding-bottom:var(--space-12)">
+    <h1 class="mb-6">Profile</h1>
+    <div class="card">
+      <div class="card-body">
+        <div class="profile-header" id="profile-header"></div>
+        <div class="form-group"><label class="form-label">Full name</label><input class="form-input" id="fullName" /></div>
+        <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="email" disabled /></div>
+        <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="phone" /></div>
+        <div class="form-group"><label class="form-label">Business / Agency</label><input class="form-input" id="businessName" /></div>
+        <div class="form-group"><label class="form-label">Location</label><input class="form-input" id="location" /></div>
+        <button class="btn btn-primary" id="save-btn">Save changes</button>
+      </div>
+    </div>
+  </div>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/utilities.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    if (!Auth.requireAuth('landlord', 'admin')) throw new Error('Auth');
+    const user = Auth.getCurrentUser();
+    document.getElementById('profile-header').innerHTML = `
+      <div class="avatar avatar-lg">${user.fullName[0]}</div>
+      <div><h2>${user.fullName}</h2><p class="text-sm text-muted">${user.role} · ${user.verified ? 'Verified' : 'Unverified'}</p></div>`;
+    document.getElementById('fullName').value = user.fullName;
+    document.getElementById('email').value = user.email;
+    document.getElementById('phone').value = user.phone || '';
+    document.getElementById('businessName').value = user.businessName || '';
+    document.getElementById('location').value = user.location || '';
+    document.getElementById('save-btn').onclick = () => {
+      const users = Utils.storage.get(CONFIG.STORAGE_KEYS.USERS, []);
+      const idx = users.findIndex(u => u.id === user.id);
+      if (idx >= 0) {
+        users[idx].fullName = document.getElementById('fullName').value;
+        users[idx].phone = document.getElementById('phone').value;
+        users[idx].businessName = document.getElementById('businessName').value;
+        users[idx].location = document.getElementById('location').value;
+        Utils.storage.set(CONFIG.STORAGE_KEYS.USERS, users);
+        Utils.toast('Profile updated', 'success');
+      }
+    };
+  </script>
+</body>
+</html>

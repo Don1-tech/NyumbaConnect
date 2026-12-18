@@ -1,11 +1,12 @@
 services:
   - type: web
-    name: nyumbaconnect
+    name: propertyconnect-api
     runtime: node
+    rootDir: backend
     plan: starter
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /api/ready
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -63,3 +64,68 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+
+  - type: web
+    name: propertyconnect-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /login
+        destination: /auth/login.html
+      - type: rewrite
+        source: /register
+        destination: /auth/register.html
+      - type: rewrite
+        source: /forgot-password
+        destination: /auth/forgot-password.html
+      - type: rewrite
+        source: /reset-password
+        destination: /auth/reset-password.html
+      - type: rewrite
+        source: /verify-email
+        destination: /auth/verify-email.html
+      - type: rewrite
+        source: /discover
+        destination: /browse.html
+      - type: rewrite
+        source: /rent
+        destination: /browse.html?purpose=rent
+      - type: rewrite
+        source: /buy
+        destination: /browse.html?purpose=sale
+      - type: rewrite
+        source: /user/dashboard
+        destination: /user/dashboard.html
+      - type: rewrite
+        source: /user/favourites
+        destination: /user/favourites.html
+      - type: rewrite
+        source: /user/subscription
+        destination: /user/subscription.html
+      - type: rewrite
+        source: /landlord/dashboard
+        destination: /landlord/dashboard.html
+      - type: rewrite
+        source: /landlord/listings
+        destination: /landlord/listings.html
+      - type: rewrite
+        source: /landlord/add-property
+        destination: /landlord/add-property.html
+      - type: rewrite
+        source: /landlord/enquiries
+        destination: /landlord/enquiries.html
+      - type: rewrite
+        source: /landlord/profile
+        destination: /landlord/profile.html
+      - type: rewrite
+        source: /landlord/subscription
+        destination: /landlord/subscription.html
+      - type: rewrite
+        source: /admin/dashboard
+        destination: /admin/dashboard.html

@@ -1,154 +1,79 @@
-# NyumbaConnect
+# PropertyConnect
 
-NyumbaConnect is a Kenyan property marketplace built with React/Vite, Express, PostgreSQL/Neon, JWT authentication and PostgreSQL-backed business workflows.
+PropertyConnect is a Kenyan property marketplace with a separately deployable React/Vite frontend and Express/PostgreSQL backend. The backend remains the sole authority for authentication, permissions, business rules and database access.
 
-## Requirements
+## Repository layout
 
-- Node.js 18 or 20 LTS (Node 24 is usable for application code but native SQLite bindings are not assumed)
-- A Neon PostgreSQL database or another PostgreSQL database
-- Python 3 with the built-in `sqlite3` module for SQLite imports
+- `frontend/` contains the public site, authentication and dashboard pages, browser scripts, React application, styles, assets and frontend tests.
+- `backend/` contains the Express API, authentication and business logic, PostgreSQL access, migration/import tooling, backend tests and upload storage.
+- Frontend design and authentication evidence is under `frontend/docs/`; backend and migration records are under `backend/docs/`.
+- Root files are limited to repository/deployment configuration and this guide. Each application owns its dependencies and lockfile.
 
-## Local setup
+## Local development
 
-```bash
-npm install
-cp .env.example .env
-npm run build
-npm start
+Requirements: Node.js 18+ and npm. From the repository root, install each app independently from its own lockfile:
+
+```sh
+npm --prefix frontend ci
+npm --prefix backend ci
 ```
 
-Set `DATABASE_URL` before using database-backed routes. No destructive migration runs on application startup.
+Copy `backend/.env.example` to `backend/.env` and configure local PostgreSQL and any integrations you need. Copy `frontend/.env.example` to `frontend/.env`; leave `VITE_API_BASE_URL` empty for local development so the Vite `/api` proxy reaches `http://127.0.0.1:3000`.
 
-## PostgreSQL setup
+Run the services in separate terminals:
 
-Neon supports a pooled application connection and an optional direct migration connection:
-
-```text
-DATABASE_URL=postgresql://...-pooler.neon.tech/database?sslmode=require
-DIRECT_DATABASE_URL=postgresql://...neon.tech/database?sslmode=require
+```sh
+npm --prefix backend run dev
+npm --prefix frontend run dev
 ```
 
-Create or update the schema deliberately:
+The frontend is available on Vite's local URL. Backend liveness is `http://localhost:3000/api/health`; readiness, including PostgreSQL connectivity, is `http://localhost:3000/api/ready`.
 
-```bash
-npm run db:migrate
-npm run db:status
-npm run db:verify
-```
+## Independent application commands
 
-Migrations use parameterized SQL and `ON CONFLICT`/idempotent DDL where applicable.
-
-## Existing SQLite import
-
-A timestamped recoverable SQLite checkpoint is kept outside source control under `data/`. The live SQLite database is read-only from the importer:
-
-```bash
-npm run db:import-sqlite
-```
-
-The importer uses Python's built-in `sqlite3` module, does not modify the source database, preserves IDs, and writes `data/sqlite-to-postgres-report.json`. Destination and source counts are included in the report. Run migrations first.
-
-## Administrator bootstrap
-
-Set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, then run:
-
-```bash
-npm run admin:bootstrap
-```
-
-The password needs at least 16 characters, including uppercase, lowercase, a number and a symbol. The command refuses to create a second admin.
-
-## Scripts
-
-| Command | Purpose |
+| Purpose | Command |
 |---|---|
-| `npm run dev` | Vite development server |
-| `npm run dev:server` | Express server with Node watch mode |
-| `npm run build` | Production frontend build |
-| `npm start` | Express API and frontend server |
-| `npm run db:migrate` | Apply PostgreSQL schema |
-| `npm run db:seed` | Seed demo data only when explicitly enabled |
-| `npm run db:status` | PostgreSQL connection check |
-| `npm run db:verify` | Verify destination table counts |
-| `npm run db:import-sqlite` | Import the existing SQLite database |
-| `npm run admin:bootstrap` | One-time initial admin creation |
-| `npm test` | Node test suite |
-| `npm run test:api` | Existing API smoke script |
+| Frontend production build | `npm --prefix frontend run build` |
+| Frontend tests | `npm --prefix frontend test` |
+| Backend tests | `npm --prefix backend test` |
+| Backend location catalog validation | `npm --prefix backend run test:locations` |
+| Start backend | `npm --prefix backend start` |
+| Database status / verification | `npm --prefix backend run db:status` / `db:verify` |
 
-## Environment variables
+Database migration, SQLite import, demo seeding and administrator bootstrap are deliberate, state-changing operations. They are not run by install, build, startup or tests. Do not run them against production without an independently approved backup and migration window. The SQLite import script writes to PostgreSQL; it is not a read-only connectivity check.
 
-The complete placeholder list is in `.env.example`. Secret values must never be committed.
+The legacy `backend/scripts/test-api.js` smoke script creates and updates viewing, enquiry and favourite records. Run it only against an isolated disposable test database, never against production.
 
-Required in production:
+## API and environment boundary
 
-- `DATABASE_URL`
-- `DIRECT_DATABASE_URL` for migrations
-- `JWT_SECRET`
-- `LANDLORD_ID_HMAC_KEY`
-- `CORS_ORIGIN`
-- `PUBLIC_URL`
+The frontend uses `VITE_API_BASE_URL` as the backend origin (without `/api`). React requests and classic-script requests use the same configured API origin; when unset, they use same-origin `/api`, which the Vite development proxy forwards locally. Production builds must set `VITE_API_BASE_URL` to the backend's deployed origin. Uploaded images under `/uploads/` are resolved against that backend origin.
 
-M-Pesa variables:
+The API contract is documented in `backend/docs/API-CONTRACT.md`. The backend exposes `/api` and its compatibility `/v1` routes, JSON error responses, `/api/health`, `/api/ready`, and `/uploads`. `CORS_ORIGIN` must contain the exact deployed frontend origin or comma-separated allowed origins; wildcard CORS is intentionally rejected. Set backend `PUBLIC_URL` to the frontend origin so verification and password-reset links return to the frontend. No private backend variables should be added to Vite-prefixed configuration.
 
-- `MPESA_ENV`
-- `MPESA_CONSUMER_KEY`
-- `MPESA_CONSUMER_SECRET`
-- `MPESA_PASSKEY`
-- `MPESA_SHORTCODE`
-- `MPESA_CALLBACK_URL`
-- `MPESA_CALLBACK_SECRET`
+The server-side environment checklist and placeholders are in `backend/.env.example`. The frontend example contains only its API URL and optional development-proxy target. Never commit actual database credentials, tokens, OAuth secrets, SMTP credentials, payment keys or storage secrets.
 
-Email:
+## Database and production data safety
 
-- `EMAIL_PROVIDER=smtp`
-- `SMTP_HOST`
-- `SMTP_PORT`
-- `SMTP_USER`
-- `SMTP_PASS`
-- `EMAIL_FROM`
+The service uses `DATABASE_URL` for application queries and prefers `DIRECT_DATABASE_URL` for explicit schema migrations when available. No database URL is checked into this repository. No production database operation is performed by this separation change. The backend's migration/import/bootstrap commands remain separate and explicit; no tables, users, administrator accounts, properties or subscriptions are reset or deleted by the application startup.
 
-Image storage:
+Production local disk is not durable across service replacement; use the configured Cloudinary integration for persistent property images. Do not move production uploads or change database connection strings as part of a frontend/backend deployment.
 
-- `STORAGE_PROVIDER=local` locally
-- `STORAGE_PROVIDER=cloudinary` in production
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
+## Render deployment and safe cutover
 
-## Payment behavior
+`render.yaml` describes:
 
-Subscriptions are activated only by a matching, successful Daraja callback that references a known pending payment and exact server-calculated plan amount. Callback processing is idempotent and transactional. Browser payment success claims are never trusted.
+- `propertyconnect-api`: Node service rooted at `backend/`, installs with `npm ci`, starts with `npm start`, and uses `/api/health` for liveness.
+- `propertyconnect-frontend`: static service rooted at `frontend/`, builds with `npm ci && npm run build`, publishes `dist/`, and sets `VITE_API_BASE_URL` at build time.
 
-## Image storage
+Before deploying, configure backend `DATABASE_URL`, `DIRECT_DATABASE_URL` when required, `CORS_ORIGIN` (the exact frontend origin), `PUBLIC_URL` (frontend origin), JWT/HMAC secrets, and only the integrations in use. Set the frontend's `VITE_API_BASE_URL` to the new backend origin. Configure Google authorized origins and M-Pesa callback URLs for the intended deployed hosts. Use production Cloudinary credentials for durable image storage. The Render blueprint uses `sync: false` for deployment-specific values; it does not contain production secrets or select a production database.
 
-Local development stores uploads in `uploads/properties/`. Production should use Cloudinary; `STORAGE_PROVIDER=cloudinary` rejects incomplete credentials. Existing external/local image URLs remain represented by `property_images.url`.
+Safe cutover sequence:
 
-## Render deployment
+1. Keep the existing Render service and domain routing unchanged while creating the two new services.
+2. Deploy the backend against the existing database only after confirming the configured database targets and making a provider-side backup. Do not run schema/import/seed commands merely to deploy.
+3. Check `/api/health`, `/api/ready`, CORS preflight from the new frontend origin, and representative non-mutating API reads. Verify authentication, uploads and callbacks with approved test accounts/sandbox integrations.
+4. Deploy the frontend with its backend origin configured and test login, registration, recovery/verification links, role-protected routes and property browsing on desktop and mobile.
+5. Switch a staging/custom hostname or a controlled percentage of traffic first. Monitor API errors, database connections, email, payments and uploads before changing production DNS.
+6. Preserve the old service and rollback path until the new pair has passed the agreed observation period. Rollback by restoring the prior routing/service; do not roll back by resetting or replacing the database.
 
-1. Create a Render Web Service from `render.yaml`.
-2. Configure Neon `DATABASE_URL` and `DIRECT_DATABASE_URL`.
-3. Configure a strong JWT secret and landlord identity HMAC secret.
-4. Configure CORS and public URL.
-5. Configure Cloudinary or keep local only for temporary testing.
-6. Run `npm run db:migrate` once from a secure migration environment.
-7. Optionally run `npm run db:import-sqlite` once.
-8. Run `npm run admin:bootstrap` once.
-9. Deploy with `npm run build && npm start`.
-
-Health:
-
-- `/api/health`: process liveness
-- `/api/ready`: PostgreSQL readiness
-
-## Rollback
-
-Before migration, recover from `data/nyumbaconnect-pre-migration-*.db` or `data/nyumbaconnect-verified-20261214-004626.db`. Never point production back to SQLite as a competing database. Application rollback uses the previous Git/Render deployment and the PostgreSQL migration backup or snapshot.
-
-## Security notes
-
-- SQL uses parameterized PostgreSQL placeholders.
-- Passwords use bcrypt.
-- Admin endpoints require server-side role checks.
-- Cross-user listing, enquiry and viewing access is checked.
-- National identity values are not stored; landlord deduplication uses HMAC-SHA256.
-- No payment, password, reset or database secrets are logged.
+Production migration state, records and traffic are deliberately outside this code change. Database connectivity or end-to-end production behavior must not be claimed without configured credentials and explicit safe verification.
