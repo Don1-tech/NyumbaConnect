@@ -25,6 +25,7 @@ export default function RegisterPage() {
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [completion, setCompletion] = useState(null);
+  const submissionInProgress = useRef(false);
   const update = event => {
     const { name, value, checked, type } = event.target;
     setForm(current => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
@@ -32,6 +33,7 @@ export default function RegisterPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (submissionInProgress.current) return;
     setError('');
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match');
@@ -42,6 +44,7 @@ export default function RegisterPage() {
       passwordInputRef.current?.focus();
       return;
     }
+    submissionInProgress.current = true;
     setSubmitting(true);
     try {
       const response = await apiRequest('/auth/register', {
@@ -59,11 +62,14 @@ export default function RegisterPage() {
     } catch (requestError) {
       setError(requestError.message);
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }
 
   async function googleRegister(credential) {
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
     setError('');
     setGoogleSubmitting(true);
     setSubmitting(true);
@@ -97,6 +103,7 @@ export default function RegisterPage() {
     } catch (requestError) {
       setError(requestError.message);
     } finally {
+      submissionInProgress.current = false;
       setGoogleSubmitting(false);
       setSubmitting(false);
     }

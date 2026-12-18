@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../../shared/services/api';
 import AuthBrandPanel from './AuthBrandPanel.jsx';
@@ -15,14 +15,17 @@ export default function ResetPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const submissionInProgress = useRef(false);
 
   async function submit(event) {
     event.preventDefault();
+    if (submissionInProgress.current) return;
     setError(''); setMessage('');
     if (password !== confirm) return setError('Passwords do not match');
     if (!globalThis.PasswordStrength.isValid(password)) {
       return setError(globalThis.PasswordStrength.passwordPolicyMessage);
     }
+    submissionInProgress.current = true;
     setSubmitting(true);
     try {
       const response = await apiRequest('/auth/reset-password', {
@@ -33,6 +36,7 @@ export default function ResetPasswordPage() {
     } catch (requestError) {
       setError(requestError.message);
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }

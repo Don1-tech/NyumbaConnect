@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../../shared/services/api';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -43,12 +43,15 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [verificationRequired, setVerificationRequired] = useState(false);
   const [shaking, setShaking] = useState(false);
+  const submissionInProgress = useRef(false);
   const { saveSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   async function submit(event) {
     event.preventDefault();
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
     setError('');
     setVerificationRequired(false);
     setSubmitting(true);
@@ -61,11 +64,14 @@ export default function LoginPage() {
       setVerificationRequired(requestError.code === 'EMAIL_VERIFICATION_REQUIRED');
       if (requestError.status === 401 && requestError.code === 'UNAUTHORIZED') setShaking(true);
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }
 
   async function googleLogin(credential) {
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
     setError('');
     setVerificationRequired(false);
     setGoogleSubmitting(true);
@@ -81,6 +87,7 @@ export default function LoginPage() {
       setError(requestError.message);
       setVerificationRequired(requestError.code === 'EMAIL_VERIFICATION_REQUIRED');
     } finally {
+      submissionInProgress.current = false;
       setGoogleSubmitting(false);
       setSubmitting(false);
     }

@@ -353,7 +353,7 @@ router.post('/resend-verification', async (req, res, next) => {
       }
     }
 
-    res.json({ message: 'If the account exists and needs verification, a verification email has been sent.' });
+    res.json({ message: 'If the account exists and needs verification, a new verification email has been requested.' });
   } catch (error) {
     next(error);
   }

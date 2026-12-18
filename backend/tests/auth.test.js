@@ -80,10 +80,13 @@ for (const prefix of ['/api', '/v1']) {
 
   test(`${prefix} password recovery and verification validate input without database access`, async () => {
     const forgot = await request(app).post(`${prefix}/auth/forgot-password`).send({ email: 'not-an-email' });
+    const resend = await request(app).post(`${prefix}/auth/resend-verification`).send({ email: 'not-an-email' });
     const reset = await request(app).post(`${prefix}/auth/reset-password`).send({});
     const verifyEmail = await request(app).post(`${prefix}/auth/verify-email`).send({});
     const verifyPhone = await request(app).post(`${prefix}/auth/verify-phone`).send({});
     assert.equal(forgot.status, 200);
+    assert.equal(resend.status, 200);
+    assert.match(resend.body.message, /requested/i);
     assert.equal(reset.status, 400);
     assert.equal(verifyEmail.status, 400);
     assert.equal(verifyPhone.status, 401);
