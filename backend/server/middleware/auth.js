@@ -2,6 +2,8 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { query } = require('../db');
 
+const EMAIL_VERIFICATION_REQUIRED = process.env.EMAIL_VERIFICATION_REQUIRED !== 'false';
+
 const JWT_SECRET = process.env.JWT_SECRET || (
   process.env.NODE_ENV === 'production' ? '' : crypto.randomBytes(32).toString('hex')
 );
@@ -69,7 +71,7 @@ function requireRole(...roles) {
 }
 
 function requireVerifiedEmail(req, res, next) {
-  if (req.user?.role !== 'admin' && !req.user?.email_verified) {
+  if (EMAIL_VERIFICATION_REQUIRED && req.user?.role !== 'admin' && !req.user?.email_verified) {
     return res.status(403).json({ error: { code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Verify your email address to use this feature' } });
   }
   next();

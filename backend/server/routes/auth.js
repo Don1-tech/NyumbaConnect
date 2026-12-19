@@ -12,6 +12,7 @@ const { PASSWORD_POLICY_MESSAGE, passwordPolicyError } = require('../services/pa
 const { authenticateCredentials } = require('../services/login-authentication');
 
 const router = express.Router();
+const EMAIL_VERIFICATION_REQUIRED = process.env.EMAIL_VERIFICATION_REQUIRED !== 'false';
 
 function validateEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -292,14 +293,14 @@ router.post('/register', async (req, res, next) => {
       );
 
       const user = result.rows[0];
-      const verificationToken = user.email_verified
+      const verificationToken = (!EMAIL_VERIFICATION_REQUIRED || user.email_verified)
         ? null
         : await createEmailToken(client, 'email_verification_tokens', user.id, '24 hours');
       return { user, verificationToken };
     });
 
     let emailSent = false;
-    const verificationRequired = !registration.user.email_verified;
+    const verificationRequired = EMAIL_VERIFICATION_REQUIRED && !registration.user.email_verified;
     if (verificationRequired) {
       try {
         const delivery = await sendAccountEmail(req, registration.user, registration.verificationToken, 'verify');

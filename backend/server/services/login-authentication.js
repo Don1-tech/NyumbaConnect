@@ -1,5 +1,7 @@
 const bcrypt = require('bcryptjs');
 
+const EMAIL_VERIFICATION_REQUIRED = process.env.EMAIL_VERIFICATION_REQUIRED !== 'false';
+
 async function authenticateCredentials(user, password) {
   if (!user || typeof user.password_hash !== 'string') {
     return 'invalid';
@@ -10,7 +12,7 @@ async function authenticateCredentials(user, password) {
     return 'invalid';
   }
 
-  return user.email_verified === true ? 'authenticated' : 'verification-required';
+  return !EMAIL_VERIFICATION_REQUIRED || user.email_verified === true ? 'authenticated' : 'verification-required';
 }
 
 module.exports = { authenticateCredentials };
