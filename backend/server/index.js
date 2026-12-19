@@ -148,7 +148,12 @@ app.use((req, _res, next) => {
 app.use((err, _req, res, _next) => {
   console.error('Request failed:', {
     code: err.code || 'UNKNOWN',
-    constraint: err.constraint || undefined
+    message: err.message || 'No error message',
+    table: err.table || undefined,
+    schema: err.schema || undefined,
+    file: err.file || undefined,
+    line: err.line || undefined,
+    routine: err.routine || undefined
   });
   if (err instanceof multer.MulterError || err.message?.includes('Only JPEG')) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: err.message } });
